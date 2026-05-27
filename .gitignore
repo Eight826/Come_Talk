@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+
+# Cursor (local workspace plans/settings)
+.cursor/
+
+# Git internal (we used --separate-git-dir)
+.gitdir/
+.git
+
+# Xcode
+DerivedData/
+*.xcuserstate
+*.xcuserdata
+*.moved-aside
+*.xcscmblueprint
+*.xccheckout
+
+# Swift Package Manager / Build artifacts
+.build/
+build/
+.swiftpm/
+Packages/
+Products/
+
+# Env / secrets (if you use them)
+.env
+
+# Logs
+*.log
+
+# Nested git repositories (avoid committing inner .git folders)
+**/.git/
