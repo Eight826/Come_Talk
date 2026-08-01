@@ -47,6 +47,8 @@ Carthage/Build/
 *.mobileprovision
 Secrets.xcconfig
 **/Secrets.xcconfig
+**/GoogleService-Info.plist
+!**/GoogleService-Info.plist.example
 
 # Firebase local emulators / cache
 .firebase/
