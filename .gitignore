@@ -1,38 +1,65 @@
 # macOS
 .DS_Store
+.AppleDouble
+.LSOverride
+**/._*
 
-# Cursor (local workspace plans/settings)
+# Cursor / local tooling
 .cursor/
+.agents/
+skills-lock.json
+.git.broken.bak/
 
-# Git internal (we used --separate-git-dir)
+# Git internal
 .gitdir/
 .git
+**/.git/
 
-# Xcode
+# Xcode — user-specific & build artifacts
 DerivedData/
+**/xcuserdata/
 *.xcuserstate
-*.xcuserdata
 *.moved-aside
 *.xcscmblueprint
 *.xccheckout
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+timeline.xctimeline
+playground.xcworkspace
 
-# Swift Package Manager / Build artifacts
+# Swift Package Manager / CocoaPods / build
 .build/
 build/
 .swiftpm/
 Packages/
 Products/
+Pods/
+Carthage/Build/
 
-# Env / secrets (if you use them)
+# Secrets & credentials
 .env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.mobileprovision
+Secrets.xcconfig
+**/Secrets.xcconfig
+
+# Firebase local emulators / cache
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
 
 # Logs
 *.log
 
-# Nested git repositories (avoid committing inner .git folders)
-**/.git/
-
-# Broken git backup / local tooling
-.git.broken.bak/
-.agents/
-skills-lock.json
+# Temporary / editor
+*~
+*.swp
+*.swo
+.idea/
+*.xcworkspace/xcuserdata/
