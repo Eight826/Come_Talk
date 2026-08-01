@@ -31,3 +31,8 @@ Products/
 
 # Nested git repositories (avoid committing inner .git folders)
 **/.git/
+
+# Broken git backup / local tooling
+.git.broken.bak/
+.agents/
+skills-lock.json
