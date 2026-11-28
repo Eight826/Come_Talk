@@ -2,7 +2,7 @@
 //  HomeView.swift
 //  Come_Talk
 //
-//  前端：首頁主畫面 — 情緒動態島、背景、天氣。
+//  前端：首頁主畫面 — 標題、成長卡、情緒島、裝飾物欄。
 //
 
 import SwiftUI
@@ -11,6 +11,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(SessionManager.self) private var session
     @Environment(IslandGrowthCoordinator.self) private var islandGrowth
+    @Environment(IslandDecorationPlacementStore.self) private var decorationStore
 
     @State private var viewModel = HomeViewModel()
     #if DEBUG
@@ -25,8 +26,21 @@ struct HomeView: View {
         islandGrowth.isHatched || islandGrowth.pendingMerge != nil
     }
 
+    private var growthProgress: IslandGrowthProgress {
+        .from(sessionCount: islandGrowth.committedSessionCount)
+    }
+
+    private var decorationInventory: IslandDecorationInventory {
+        let unlocked = IslandDecorLayout.unlockedInventory(
+            forSessionCount: islandGrowth.scenerySessionCount,
+            isHatched: isHatched
+        )
+        return decorationStore.remainingInventory(unlocked: unlocked)
+    }
+
     var body: some View {
         @Bindable var viewModel = viewModel
+        @Bindable var decorationStore = decorationStore
 
         ZStack {
             HomeBackgroundView(
@@ -38,29 +52,43 @@ struct HomeView: View {
                 WeatherOverlayView(weather: viewModel.weather, timeOfDay: viewModel.timeOfDay)
             }
 
-            VStack(spacing: 0) {
-                header
-                    .padding(.top, 68)
+            VStack(spacing: 10) {
+                headerRow
+                    .padding(.horizontal, 22)
+                    .padding(.top, 6)
 
-                Spacer(minLength: 16)
+                HomeGrowthProgressCard(progress: growthProgress)
+                    .padding(.horizontal, 22)
+                    #if DEBUG
+                    .onLongPressGesture {
+                        showTestSheet = true
+                    }
+                    #endif
 
                 EmotionIslandView(
                     isHatched: isHatched,
                     mascotMood: viewModel.mascotMood
                 )
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 24)
-                .offset(y: -36)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 16)
 
-                Spacer(minLength: 16)
-                    .frame(maxHeight: 88)
+                if isHatched {
+                    HomeDecorationInventoryBar(
+                        inventory: decorationInventory,
+                        selectedKind: $decorationStore.selectedKind
+                    )
+                }
             }
+            .padding(.bottom, 4)
         }
         #if DEBUG
         .sheet(isPresented: $showTestSheet) {
             testSheetContent
         }
         #endif
+        .task {
+            await viewModel.loadHomeProfile(userId: session.userId)
+        }
         .onAppear {
             islandGrowth.playMergeAnimationIfNeeded()
             viewModel.mascotMood = islandGrowth.mascotMood
@@ -68,19 +96,46 @@ struct HomeView: View {
         .onChange(of: islandGrowth.mascotMood) { _, mood in
             viewModel.mascotMood = mood
         }
+        .onChange(of: isHatched) { _, hatched in
+            if !hatched {
+                decorationStore.clearSelection()
+            }
+        }
+        .onChange(of: islandGrowth.isMergeAnimationActive) { _, active in
+            if active {
+                decorationStore.clearSelection()
+            }
+        }
     }
 
-    private var header: some View {
-        Text("THE WEIGHTLESS SANCTUARY")
-            .font(.caption.weight(.heavy))
-            .tracking(AppTheme.headerTracking)
-            .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.35))
-            .textCase(.uppercase)
-            #if DEBUG
-            .onLongPressGesture {
-                showTestSheet = true
-            }
-            #endif
+    private var headerRow: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(viewModel.islandTitle)
+                .font(.title2.weight(.bold))
+                .foregroundStyle(AppTheme.onSurface)
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            streakBadge
+        }
+    }
+
+    private var streakBadge: some View {
+        HStack(spacing: 6) {
+            Text("🔥")
+                .font(.caption)
+            Text("\(viewModel.streakDays) 天")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.onSurface)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background {
+            Capsule()
+                .fill(AppTheme.surfaceContainerLowest)
+                .shadow(color: AppTheme.primary.opacity(0.06), radius: 10, y: 4)
+        }
     }
 
     #if DEBUG
@@ -120,6 +175,7 @@ struct HomeView: View {
     HomeView()
         .environment(SessionManager())
         .environment(IslandGrowthCoordinator())
+        .environment(IslandDecorationPlacementStore())
 }
 
 #Preview("首頁 — 已孵化雨天") {
@@ -128,6 +184,7 @@ struct HomeView: View {
             HomeView()
                 .environment(SessionManager())
                 .environment(IslandGrowthCoordinator())
+                .environment(IslandDecorationPlacementStore())
         }
     }
     return PreviewHatched()

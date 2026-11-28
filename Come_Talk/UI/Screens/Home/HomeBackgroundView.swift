@@ -15,7 +15,6 @@ struct HomeBackgroundView: View {
 
     var body: some View {
         ZStack {
-            // 主漸層背景
             Group {
                 if useDreamyStyle {
                     environment.dreamyGradient
@@ -27,10 +26,9 @@ struct HomeBackgroundView: View {
             .animation(.easeInOut(duration: 1.2), value: environment.weather)
             .animation(.easeInOut(duration: 1.2), value: environment.timeOfDay)
 
-            // 環境光暈球（參考網頁 ambient orbs）
             ambientOrbs
+            floatingDecor
 
-            // 黑夜星空點綴
             if environment.timeOfDay == .night && !useDreamyStyle {
                 StarFieldView()
                     .ignoresSafeArea()
@@ -57,6 +55,72 @@ struct HomeBackgroundView: View {
         }
         .allowsHitTesting(false)
     }
+
+    /// 低對比浮空裝飾 — 淡雲朵與粒子光點
+    private var floatingDecor: some View {
+        ZStack {
+            SoftCloudBlob(width: 120, height: 44, opacity: 0.22)
+                .offset(x: -90, y: 40)
+            SoftCloudBlob(width: 96, height: 36, opacity: 0.18)
+                .offset(x: 110, y: -30)
+            SoftCloudBlob(width: 140, height: 50, opacity: 0.14)
+                .offset(x: 20, y: 120)
+
+            FloatingSparkleField(particleCount: 28)
+                .opacity(0.55)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - 淡雲朵
+
+private struct SoftCloudBlob: View {
+    let width: CGFloat
+    let height: CGFloat
+    let opacity: Double
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color.white.opacity(opacity))
+                .frame(width: height * 0.9, height: height * 0.9)
+                .offset(x: -width * 0.22)
+            Circle()
+                .fill(Color.white.opacity(opacity * 0.9))
+                .frame(width: height, height: height)
+            Circle()
+                .fill(Color.white.opacity(opacity * 0.85))
+                .frame(width: height * 0.85, height: height * 0.85)
+                .offset(x: width * 0.22)
+        }
+        .frame(width: width, height: height)
+        .blur(radius: 6)
+    }
+}
+
+// MARK: - 粒子光點
+
+private struct FloatingSparkleField: View {
+    let particleCount: Int
+
+    var body: some View {
+        Canvas { context, size in
+            for index in 0..<particleCount {
+                let x = CGFloat((index * 61 + 13) % max(Int(size.width), 1))
+                let y = CGFloat((index * 43 + 29) % max(Int(size.height), 1))
+                let radius = CGFloat((index % 3) + 1) * 0.65
+                let alpha = Double((index % 4) + 2) / 10.0
+
+                let rect = CGRect(x: x, y: y, width: radius, height: radius)
+                context.fill(
+                    Path(ellipseIn: rect),
+                    with: .color(Color(hex: 0xFFE8CC).opacity(alpha))
+                )
+            }
+        }
+        .ignoresSafeArea()
+    }
 }
 
 // MARK: - 星空
@@ -68,7 +132,6 @@ private struct StarFieldView: View {
     var body: some View {
         Canvas { context, size in
             for index in 0..<starCount {
-                // 以 index 產生穩定偽隨機位置
                 let x = CGFloat((index * 73) % Int(size.width))
                 let y = CGFloat((index * 47) % Int(size.height))
                 let radius = CGFloat((index % 3) + 1) * 0.8

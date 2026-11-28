@@ -2,7 +2,7 @@
 //  HomeViewModel.swift
 //  Come_Talk
 //
-//  首頁狀態 — 天氣、時段與吉祥物表情。
+//  首頁狀態 — 天氣、時段、暱稱與連續天數。
 //
 
 import Foundation
@@ -13,4 +13,71 @@ final class HomeViewModel {
     var mascotMood: MascotMood = .normal
     var weather: WeatherType = .sunny
     var timeOfDay: TimeOfDay = .day
+    var displayName: String?
+    var streakDays = 0
+
+    private let userRepository = UserRepository()
+    private let chatHistoryRepository = ChatHistoryRepository()
+
+    var islandTitle: String {
+        if let displayName, !displayName.isEmpty {
+            return "\(displayName)的小島"
+        }
+        return "我的小島"
+    }
+
+    func loadHomeProfile(userId: String?) async {
+        guard let userId else { return }
+        await loadDisplayName(userId: userId)
+        await loadStreak(userId: userId)
+    }
+
+    private func loadDisplayName(userId: String) async {
+        do {
+            let profile = try await userRepository.fetchProfile(userId: userId)
+            if let name = profile?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !name.isEmpty {
+                displayName = name
+            }
+        } catch {
+            // 標題可退回「我的小島」，不阻斷首頁。
+        }
+    }
+
+    private func loadStreak(userId: String) async {
+        guard FirebaseBootstrap.isConfigured else { return }
+        do {
+            let sessions = try await chatHistoryRepository.loadSessions(userId: userId)
+            streakDays = Self.consecutiveStreakDays(from: sessions.map(\.savedAt))
+        } catch {
+            streakDays = 0
+        }
+    }
+
+    /// 依統整日曆日計算連續天數（今天或昨天有活動才延續）。
+    static func consecutiveStreakDays(
+        from dates: [Date],
+        calendar: Calendar = .current,
+        now: Date = Date()
+    ) -> Int {
+        let daySet = Set(dates.map { calendar.startOfDay(for: $0) })
+        guard !daySet.isEmpty else { return 0 }
+
+        var cursor = calendar.startOfDay(for: now)
+        if !daySet.contains(cursor) {
+            guard let yesterday = calendar.date(byAdding: .day, value: -1, to: cursor),
+                  daySet.contains(yesterday) else {
+                return 0
+            }
+            cursor = yesterday
+        }
+
+        var streak = 0
+        while daySet.contains(cursor) {
+            streak += 1
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
+            cursor = previous
+        }
+        return streak
+    }
 }
