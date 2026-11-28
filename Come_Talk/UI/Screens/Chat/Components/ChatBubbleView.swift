@@ -51,27 +51,7 @@ struct ChatBubbleView: View {
     }
 
     private var assistantAvatar: some View {
-        ZStack {
-            Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            AppTheme.tertiaryContainer.opacity(0.5),
-                            AppTheme.primaryContainer.opacity(0.4),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-            Image(systemName: "sparkles")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(AppTheme.primary.opacity(0.8))
-        }
-        .frame(width: 32, height: 32)
-        .overlay {
-            Circle()
-                .stroke(.white.opacity(0.25), lineWidth: 1)
-        }
+        CompanionAvatarView(size: 32)
     }
 
     private var content: some View {

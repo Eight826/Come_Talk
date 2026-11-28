@@ -67,7 +67,7 @@ struct ChatView: View {
                     .transition(.opacity)
             }
         }
-        .background(AppTheme.surface)
+        .background(Color(hex: 0xE8DCF8).opacity(0.35))
         .animation(.easeInOut(duration: 0.3), value: showRecording)
         .onAppear {
             viewModel.onSummarySaved = { newSessionCount, detectedMood in

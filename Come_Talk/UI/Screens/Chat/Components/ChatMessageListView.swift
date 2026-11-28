@@ -18,12 +18,7 @@ struct ChatMessageListView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    Text(dateSectionTitle)
-                        .font(.system(size: 11, weight: .medium))
-                        .tracking(2)
-                        .textCase(.uppercase)
-                        .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.6))
-                        .frame(maxWidth: .infinity)
+                    sectionHeader
                         .padding(.bottom, 32)
                         .padding(.top, 8)
 
@@ -62,6 +57,20 @@ struct ChatMessageListView: View {
                 scrollToBottom(proxy: proxy, animated: false)
             }
         }
+    }
+
+    private var sectionHeader: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "leaf.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color(hex: 0x6B9E5E).opacity(0.85))
+
+            Text(dateSectionTitle)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Color(hex: 0x701A75).opacity(0.85))
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     private func scrollToBottom(proxy: ScrollViewProxy, animated: Bool = true) {

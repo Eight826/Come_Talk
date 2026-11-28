@@ -79,5 +79,5 @@ enum ChatPreviewData {
     ]
 
     static let showTypingIndicator = true
-    static let dateSectionTitle = "Echoes of Today"
+    static let dateSectionTitle = "今天想說的話"
 }

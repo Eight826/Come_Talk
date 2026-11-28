@@ -20,26 +20,39 @@ struct ChatInputBarView: View {
         HStack(spacing: 12) {
             Button(action: onVoiceTapped) {
                 Image(systemName: "mic.fill")
-                    .font(.title2)
-                    .foregroundStyle(AppTheme.primary)
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(AppTheme.primaryDim)
                     .frame(width: 40, height: 40)
+                    .background {
+                        Circle()
+                            .fill(AppTheme.primary.opacity(0.1))
+                    }
             }
             .buttonStyle(.plain)
 
-            TextField("Type your feelings...", text: $text, axis: .vertical)
+            TextField("寫下此刻的感受…", text: $text, axis: .vertical)
                 .font(.title3.weight(.regular))
                 .foregroundStyle(AppTheme.onSurface)
                 .lineLimit(1...4)
 
             Button(action: onSendTapped) {
                 Image(systemName: "arrow.up")
-                    .font(.body.weight(.semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
                     .background {
                         Circle()
-                            .fill(AppTheme.primary)
-                            .shadow(color: AppTheme.primary.opacity(0.3), radius: 6, y: 4)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        AppTheme.primaryFixedDim,
+                                        AppTheme.primary
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .shadow(color: AppTheme.primary.opacity(0.22), radius: 8, y: 4)
                     }
             }
             .buttonStyle(.plain)
@@ -52,11 +65,15 @@ struct ChatInputBarView: View {
         .background {
             Capsule()
                 .fill(.ultraThinMaterial)
+                .background {
+                    Capsule()
+                        .fill(Color.white.opacity(0.78))
+                }
                 .overlay {
                     Capsule()
-                        .stroke(.white.opacity(0.5), lineWidth: 1)
+                        .stroke(Color.white.opacity(0.55), lineWidth: 1)
                 }
-                .shadow(color: AppTheme.tertiaryContainer.opacity(0.1), radius: 22, y: 8)
+                .shadow(color: AppTheme.primary.opacity(0.06), radius: 14, y: 5)
         }
     }
 }

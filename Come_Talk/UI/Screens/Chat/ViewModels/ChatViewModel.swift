@@ -31,7 +31,12 @@ final class ChatViewModel {
     var summaryPresentation: ChatSummaryPresentation?
     var onSummarySaved: ((Int, MascotMood) -> Void)?
 
-    let dateSectionTitle = "Echoes of Today"
+    /// 與頂部標題風格一致的中文區塊標題（每次進入聊天隨機其一）
+    let dateSectionTitle: String = [
+        "今天想說的話",
+        "今日回顧",
+        "今天聊了什麼",
+    ].randomElement()!
 
     private let userId: String
     private var chatService: GeminiChatService?

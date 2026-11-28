@@ -10,7 +10,7 @@ struct LoginView: View {
 
     var body: some View {
         AuthGlassCard {
-            VStack(spacing: 20) {
+            VStack(spacing: 18) {
                 AuthFormField(
                     title: "Email",
                     placeholder: "your@email.com",

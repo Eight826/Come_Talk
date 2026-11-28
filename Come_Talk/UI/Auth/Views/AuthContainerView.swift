@@ -17,26 +17,15 @@ struct AuthContainerView: View {
             HomeBackgroundView(environment: authEnvironment, useDreamyStyle: true)
 
             ScrollView {
-                VStack(spacing: 60) {
-                    VStack(spacing: 8) {
-                        Text("Come Talk")
-                            .font(.system(size: 32, weight: .light, design: .serif))
-                            .foregroundStyle(AppTheme.onSurface)
+                VStack(spacing: 0) {
+                    brandHeader
+                        .padding(.top, 52)
+                        .padding(.bottom, 10)
 
-                        if viewModel.mode == .register {
-                            Text("THE WEIGHTLESS SANCTUARY")
-                                .font(.caption.weight(.heavy))
-                                .tracking(AppTheme.headerTracking)
-                                .textCase(.uppercase)
-                                .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.35))
-                        }
+                    AuthIslandHeroView(height: viewModel.mode == .login ? 220 : 180)
+                        .frame(maxWidth: .infinity)
 
-                        Text(viewModel.mode == .login ? "歡迎" : "建立你的空間")
-                            .font(.system(size: 14))
-                            .foregroundStyle(AppTheme.onSurfaceVariant)
-                    }
-                    .padding(.top, 40)
-
+                    // 表單緊貼島嶼下方一點點
                     Group {
                         switch viewModel.mode {
                         case .login:
@@ -45,11 +34,33 @@ struct AuthContainerView: View {
                             RegisterView(viewModel: viewModel)
                         }
                     }
+                    .padding(.top, 14)
                 }
-                .padding(.horizontal, 28)
+                .padding(.horizontal, 24)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
+        }
+    }
+
+    private var brandHeader: some View {
+        VStack(spacing: 8) {
+            ComeTalkBrandTitle(size: 36)
+                .padding(.bottom, 2)
+
+            if viewModel.mode == .register {
+                Text("THE WEIGHTLESS SANCTUARY")
+                    .font(.caption.weight(.heavy))
+                    .tracking(AppTheme.headerTracking)
+                    .textCase(.uppercase)
+                    .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.35))
+            }
+
+            Text(viewModel.mode == .login ? "歡迎來到情緒島嶼，釋放你的所有煩惱" : "建立你的空間")
+                .font(.system(size: 14, design: .rounded))
+                .foregroundStyle(AppTheme.onSurfaceVariant)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
         }
     }
 }

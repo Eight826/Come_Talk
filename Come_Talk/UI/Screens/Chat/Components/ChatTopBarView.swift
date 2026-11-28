@@ -16,7 +16,7 @@ struct ChatTopBarView: View {
     var body: some View {
         HStack {
             HStack(spacing: 12) {
-                personaAvatar
+                CompanionAvatarView(size: 40)
                 Text("Come,Talk")
                     .font(.title3.weight(.bold))
                     .foregroundStyle(Color(hex: 0x701A75))
@@ -51,6 +51,10 @@ struct ChatTopBarView: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Color(hex: 0x64748B))
                         .frame(width: 40, height: 40)
+                        .background {
+                            Circle()
+                                .fill(Color.white.opacity(0.35))
+                        }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("關閉聊天")
@@ -61,47 +65,18 @@ struct ChatTopBarView: View {
         .background {
             Rectangle()
                 .fill(.ultraThinMaterial)
-                .shadow(color: AppTheme.primary.opacity(0.06), radius: 16, y: 8)
+                .background {
+                    Color.white.opacity(0.72)
+                }
+                .shadow(color: AppTheme.primary.opacity(0.06), radius: 14, y: 5)
         }
         .overlay(alignment: .bottom) {
             LinearGradient(
-                colors: [.clear, Color(hex: 0xE2E8F0).opacity(0.2), .clear],
+                colors: [.clear, Color(hex: 0xE8DCF8).opacity(0.35), .clear],
                 startPoint: .leading,
                 endPoint: .trailing
             )
             .frame(height: 1)
-        }
-    }
-
-    private var personaAvatar: some View {
-        ZStack {
-            Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [AppTheme.primary, AppTheme.tertiary],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 40, height: 40)
-
-            Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            AppTheme.tertiaryContainer.opacity(0.8),
-                            AppTheme.primaryContainer.opacity(0.6)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 36, height: 36)
-                .overlay {
-                    Image(systemName: "sparkles")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.9))
-                }
         }
     }
 }
