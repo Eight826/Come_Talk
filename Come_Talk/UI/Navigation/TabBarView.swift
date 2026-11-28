@@ -2,7 +2,7 @@
 //  TabBarView.swift
 //  Come_Talk
 //
-//  底部浮動導覽與聊天按鈕。
+//  底部浮動導覽列。
 //
 
 import SwiftUI
@@ -10,70 +10,60 @@ import SwiftUI
 /// 底部 UI 叢集 — 玻璃質感導覽列與分頁切換
 struct TabBarView: View {
     @Binding var selectedTab: AppTab
-    var onChatTapped: () -> Void = {}
 
     var body: some View {
-        VStack(spacing: 28) {
-            if selectedTab == .home {
-                chatButton
+        HStack(spacing: 0) {
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                navItem(tab: tab, isActive: selectedTab == tab)
+                    .frame(maxWidth: .infinity)
             }
-
-            HStack(spacing: 8) {
-                ForEach(AppTab.allCases, id: \.self) { tab in
-                    navItem(tab: tab, isActive: selectedTab == tab)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background {
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    Capsule()
+                        .stroke(Color.white.opacity(0.35), lineWidth: 1)
                 }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background {
-                Capsule()
-                    .fill(.ultraThinMaterial)
-                    .shadow(color: Color(hex: 0xD8B4FE).opacity(0.2), radius: 20)
-            }
+                .shadow(color: Color(hex: 0xD8B4FE).opacity(0.22), radius: 16, y: 6)
         }
-    }
-
-    private var chatButton: some View {
-        Button {
-            onChatTapped()
-        } label: {
-            ZStack {
-                Circle()
-                    .fill(.ultraThinMaterial)
-                    .frame(width: 56, height: 56)
-                    .overlay {
-                        Circle()
-                            .stroke(.white.opacity(0.25), lineWidth: 1)
-                    }
-                    .shadow(color: AppTheme.primary.opacity(0.12), radius: 20)
-
-                Image(systemName: "bubble.left.and.bubble.right")
-                    .font(.title3)
-                    .foregroundStyle(AppTheme.primaryDim.opacity(0.75))
-            }
-        }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 28)
     }
 
     private func navItem(tab: AppTab, isActive: Bool) -> some View {
         Button {
             selectedTab = tab
         } label: {
-            Image(systemName: tab.icon)
-                .font(.body.weight(isActive ? .semibold : .regular))
-                .foregroundStyle(
-                    isActive
-                        ? Color(hex: 0xC4B5FD)
-                        : Color(hex: 0xA78BFA).opacity(0.5)
-                )
-                .frame(width: 44, height: 44)
-                .background {
-                    if isActive {
-                        Circle()
-                            .fill(.white.opacity(0.45))
-                            .scaleEffect(1.1)
+            VStack(spacing: 2) {
+                Image(systemName: tab.icon)
+                    .font(.system(size: 13, weight: isActive ? .semibold : .regular))
+                    .foregroundStyle(
+                        isActive
+                            ? Color(hex: 0xC4B5FD)
+                            : Color(hex: 0xA78BFA).opacity(0.55)
+                    )
+                    .frame(width: 34, height: 26)
+                    .background {
+                        if isActive {
+                            Capsule()
+                                .fill(.white.opacity(0.5))
+                                .frame(width: 36, height: 24)
+                        }
                     }
-                }
+
+                Text(tab.title)
+                    .font(.system(size: 9, weight: isActive ? .semibold : .medium))
+                    .foregroundStyle(
+                        isActive
+                            ? AppTheme.onSurface.opacity(0.75)
+                            : AppTheme.onSurfaceVariant.opacity(0.45)
+                    )
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.title)
@@ -88,7 +78,7 @@ struct TabBarView: View {
         VStack {
             Spacer()
             TabBarView(selectedTab: $tab)
-                .padding(.bottom, 32)
+                .padding(.bottom, 24)
         }
     }
 }

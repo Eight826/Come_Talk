@@ -9,12 +9,16 @@ import SwiftUI
 
 enum AppTab: CaseIterable {
     case home
+    case tasks
+    case chat
     case history
     case profile
 
     var icon: String {
         switch self {
         case .home: "house.fill"
+        case .tasks: "checklist"
+        case .chat: "bubble.left.and.bubble.right.fill"
         case .history: "clock.arrow.circlepath"
         case .profile: "person.fill"
         }
@@ -23,6 +27,8 @@ enum AppTab: CaseIterable {
     var title: String {
         switch self {
         case .home: "首頁"
+        case .tasks: "任務"
+        case .chat: "聊天"
         case .history: "歷史"
         case .profile: "個人"
         }
