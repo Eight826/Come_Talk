@@ -89,14 +89,15 @@ enum IslandDecorLayout {
     /// 放置「樹木」時下一個實際 kind（先小樹額度，再大樹）。
     static func nextTreeKindToPlace(
         placements: [IslandDecorationPlacement],
-        sessionCount: Int
+        sessionCount: Int,
+        isAllowed: (IslandDecorationKind) -> Bool = { _ in true }
     ) -> IslandDecorationKind? {
         let placedSmall = placements.filter { $0.kind == .smallTree }.count
         let placedBig = placements.filter { $0.kind == .bigTree }.count
-        if placedSmall < unlockedSmallTreeCount(forSessionCount: sessionCount) {
+        if isAllowed(.smallTree), placedSmall < unlockedSmallTreeCount(forSessionCount: sessionCount) {
             return .smallTree
         }
-        if placedBig < unlockedBigTreeCount(forSessionCount: sessionCount) {
+        if isAllowed(.bigTree), placedBig < unlockedBigTreeCount(forSessionCount: sessionCount) {
             return .bigTree
         }
         return nil

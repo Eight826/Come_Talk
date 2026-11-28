@@ -13,6 +13,8 @@ struct ChatHistorySession: Identifiable, Equatable {
     let savedAt: Date
     let summary: String?
     let messageCount: Int?
+    /// 統整偵測心情（normal/happy/sad/angry）；舊報告可能沒有
+    let mood: MascotMood?
     let messages: [ChatMessage]
 
     var displaySummary: String {
@@ -31,12 +33,14 @@ struct ChatHistorySession: Identifiable, Equatable {
         savedAt: Date,
         summary: String? = nil,
         messageCount: Int? = nil,
+        mood: MascotMood? = nil,
         messages: [ChatMessage] = []
     ) {
         self.id = id
         self.savedAt = savedAt
         self.summary = summary
         self.messageCount = messageCount
+        self.mood = mood
         self.messages = messages
     }
 
@@ -50,6 +54,7 @@ struct ChatHistorySession: Identifiable, Equatable {
         self.savedAt = savedTimestamp.dateValue()
         self.summary = data["summary"] as? String
         self.messageCount = data["messageCount"] as? Int
+        self.mood = (data["mood"] as? String).flatMap { MascotMood(schemaKey: $0) }
 
         if let rawMessages = data["messages"] as? [[String: Any]] {
             self.messages = rawMessages.compactMap { ChatHistorySession.message(from: $0) }
@@ -67,6 +72,9 @@ struct ChatHistorySession: Identifiable, Equatable {
         }
         if let messageCount {
             data["messageCount"] = messageCount
+        }
+        if let mood {
+            data["mood"] = mood.schemaKey
         }
         return data
     }

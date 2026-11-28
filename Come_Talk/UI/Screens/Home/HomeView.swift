@@ -27,13 +27,14 @@ struct HomeView: View {
     }
 
     private var growthProgress: IslandGrowthProgress {
-        .from(sessionCount: islandGrowth.committedSessionCount)
+        islandGrowth.growthProgress
     }
 
     private var decorationInventory: IslandDecorationInventory {
-        let unlocked = IslandDecorLayout.unlockedInventory(
-            forSessionCount: islandGrowth.scenerySessionCount,
-            isHatched: isHatched
+        let unlocked = decorationStore.unlockedInventory(
+            sessionCount: islandGrowth.scenerySessionCount,
+            isHatched: isHatched,
+            level: islandGrowth.level
         )
         return decorationStore.remainingInventory(unlocked: unlocked)
     }

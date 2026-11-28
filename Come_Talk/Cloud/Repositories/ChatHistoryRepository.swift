@@ -17,31 +17,103 @@ enum ChatHistoryRepositoryError: LocalizedError {
     }
 }
 
+/// 分頁游標：包住 Firestore 的 DocumentSnapshot，ViewModel 只拿得到不透明型別。
+struct ChatHistoryCursor {
+    fileprivate let snapshot: DocumentSnapshot
+}
+
+struct ChatHistoryPage {
+    let sessions: [ChatHistorySession]
+    /// nil 表示沒有下一頁
+    let nextCursor: ChatHistoryCursor?
+}
+
 struct ChatHistoryRepository {
     private var db: Firestore { Firestore.firestore() }
     private let sessionLimit = 50
 
     private func historyCollection(userId: String) -> CollectionReference {
-        db.collection("users").document(userId).collection("chat_history")
+        FirestorePaths.chatHistory(userId)
     }
 
-    func saveSummaryReport(
+    /// 統整完成：以單一 WriteBatch 同時寫入
+    /// - users/{uid}/chat_history/{sessionId}
+    /// - users/{uid}/mood_logs/{autoId}（source = summary）
+    /// - users/{uid}/island/state（xp、sessionCount 以 FieldValue.increment 累加）
+    /// 刪除暫存 messages 不在此 batch 內（由呼叫端另行處理）。
+    /// - Returns: 新報告的 sessionId
+    @discardableResult
+    func archiveSummary(
         userId: String,
         summary: String,
         messageCount: Int,
+        mood: MascotMood,
+        xpGain: Int? = nil,
         savedAt: Date = Date()
-    ) async throws {
+    ) async throws -> String {
         guard FirebaseBootstrap.isConfigured else {
             throw ChatHistoryRepositoryError.notConfigured
         }
 
+        let xpGain = xpGain ?? IslandGrowthProgress.xpPerSession
         let session = ChatHistorySession(
             savedAt: savedAt,
             summary: summary,
-            messageCount: messageCount
+            messageCount: messageCount,
+            mood: mood
         )
-        let ref = historyCollection(userId: userId).document(session.id)
-        try await ref.setData(session.firestoreData())
+
+        let batch = db.batch()
+        batch.setData(
+            session.firestoreData(),
+            forDocument: historyCollection(userId: userId).document(session.id)
+        )
+        batch.setData(
+            MoodLog.firestoreData(mood: mood, source: .summary, sessionId: session.id),
+            forDocument: FirestorePaths.moodLogs(userId).document()
+        )
+        batch.setData(
+            [
+                "xp": FieldValue.increment(Int64(xpGain)),
+                "sessionCount": FieldValue.increment(Int64(1)),
+                "stage": IslandStage.hatched.rawValue,
+                "mood": mood.schemaKey,
+                "updatedAt": FieldValue.serverTimestamp(),
+            ],
+            forDocument: FirestorePaths.islandState(userId),
+            merge: true
+        )
+        try await batch.commit()
+        return session.id
+    }
+
+    /// 游標分頁：每頁 `pageSize` 筆，依 savedAt 由新到舊；`mood` 非 nil 時只列該心情
+    /// （where mood == x + orderBy savedAt desc，需複合索引 mood ASC / savedAt DESC）。
+    func loadPage(
+        userId: String,
+        mood: MascotMood? = nil,
+        after cursor: ChatHistoryCursor? = nil,
+        pageSize: Int = 20
+    ) async throws -> ChatHistoryPage {
+        guard FirebaseBootstrap.isConfigured else {
+            throw ChatHistoryRepositoryError.notConfigured
+        }
+
+        var query: Query = historyCollection(userId: userId)
+        if let mood {
+            query = query.whereField("mood", isEqualTo: mood.schemaKey)
+        }
+        query = query.order(by: "savedAt", descending: true).limit(to: pageSize)
+        if let cursor {
+            query = query.start(afterDocument: cursor.snapshot)
+        }
+
+        let snapshot = try await query.getDocuments()
+        let sessions = snapshot.documents.compactMap { ChatHistorySession(document: $0) }
+        let nextCursor = snapshot.documents.count == pageSize
+            ? snapshot.documents.last.map(ChatHistoryCursor.init(snapshot:))
+            : nil
+        return ChatHistoryPage(sessions: sessions, nextCursor: nextCursor)
     }
 
     func loadRecentSummaries(userId: String, limit: Int = 2) async throws -> [ChatHistorySession] {

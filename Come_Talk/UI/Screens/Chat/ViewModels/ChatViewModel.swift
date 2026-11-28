@@ -29,7 +29,8 @@ final class ChatViewModel {
     private(set) var userPhotoURL: String?
     var errorMessage: String?
     var summaryPresentation: ChatSummaryPresentation?
-    var onSummarySaved: ((Int, MascotMood) -> Void)?
+    /// 統整寫入成功後回傳最新 island/state（含偵測心情）
+    var onSummarySaved: ((IslandState) -> Void)?
 
     /// 與頂部標題風格一致的中文區塊標題（每次進入聊天隨機其一）
     let dateSectionTitle: String = [
@@ -47,6 +48,9 @@ final class ChatViewModel {
     private let chatHistoryRepository = ChatHistoryRepository()
     private let summarizeService = GeminiSummarizeService()
     private let userRepository = UserRepository()
+    private let islandStateRepository = IslandStateRepository()
+    private let taskRepository = TaskRepository()
+    private let helpResourceRepository = HelpResourceRepository()
     private var messageListener: ListenerRegistration?
     private var didInitializeChatService = false
     private var sessionStartedAt = Date()
@@ -82,6 +86,8 @@ final class ChatViewModel {
             }
             // 即時同步不受「是否送歷史給 Gemini」開關影響，一律開啟監聽
             attachMessageListener()
+            // 預載求助資源，危機協議 prompt 會使用最新清單（失敗則用寫死內容）
+            _ = await helpResourceRepository.fetchActiveOrFallback()
             await loadUserPhotoURL()
         }
     }
@@ -163,16 +169,24 @@ final class ChatViewModel {
             let result = try await summarizeService.summarize(messages: sessionMessages)
             guard !Task.isCancelled else { return }
 
-            try await chatHistoryRepository.saveSummaryReport(
+            // 單一 WriteBatch：chat_history + mood_logs + island/state（increment）
+            try await chatHistoryRepository.archiveSummary(
                 userId: userId,
                 summary: result.summary,
-                messageCount: sessionMessages.count
+                messageCount: sessionMessages.count,
+                mood: result.detectedMood
             )
             guard !Task.isCancelled else { return }
 
-            let newSessionCount = try await chatHistoryRepository.historyCount(userId: userId)
+            let newState = await loadIslandStateAfterArchive(mood: result.detectedMood)
             guard !Task.isCancelled else { return }
-            onSummarySaved?(newSessionCount, result.detectedMood)
+            onSummarySaved?(newState)
+
+            // 任務進度（「今天完成一次統整」、累積統整里程碑）；失敗不影響統整結果
+            let sessionCount = newState.sessionCount
+            Task { [taskRepository, userId] in
+                await taskRepository.recordSummaryCompleted(userId: userId, sessionCount: sessionCount)
+            }
 
             await clearVolatileSession()
             UserDefaults.standard.set(false, forKey: Self.chatSessionActiveKey)
@@ -203,6 +217,21 @@ final class ChatViewModel {
         if !Self.sendRemoteHistoryToGemini {
             initializeChatServiceIfNeeded()
         }
+    }
+
+    /// batch 後讀回 island/state；讀不到時退回 count 聚合推算。
+    private func loadIslandStateAfterArchive(mood: MascotMood) async -> IslandState {
+        if let state = try? await islandStateRepository.fetch(userId: userId) {
+            return state
+        }
+        let count = (try? await chatHistoryRepository.historyCount(userId: userId)) ?? 1
+        return IslandState(
+            xp: count * IslandGrowthProgress.xpPerSession,
+            sessionCount: count,
+            stage: .hatched,
+            mood: mood,
+            updatedAt: nil
+        )
     }
 
     private func recoverOrphanedMessagesIfNeeded() async {

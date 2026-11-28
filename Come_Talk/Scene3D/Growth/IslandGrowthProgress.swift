@@ -2,7 +2,7 @@
 //  IslandGrowthProgress.swift
 //  Come_Talk
 //
-//  以統整次數推導小島等級與 XP 進度（首頁成長卡用）。
+//  以 XP 推導小島等級與進度（首頁成長卡用）。統整 +50 XP，任務獎勵另計。
 //
 
 import Foundation
@@ -24,8 +24,14 @@ struct IslandGrowthProgress: Equatable {
     static let xpPerSession = 50
     static let xpPerLevel = 100
 
+    /// 舊算法：僅以統整次數推導（island/state 不存在時的退回值）。
     static func from(sessionCount: Int) -> IslandGrowthProgress {
-        let totalXP = max(sessionCount, 0) * xpPerSession
+        from(xp: max(sessionCount, 0) * xpPerSession)
+    }
+
+    /// 以 island/state.xp 推導：等級 = xp / 100 + 1。
+    static func from(xp: Int) -> IslandGrowthProgress {
+        let totalXP = max(xp, 0)
         let level = totalXP / xpPerLevel + 1
         let xpIntoLevel = totalXP % xpPerLevel
         return IslandGrowthProgress(

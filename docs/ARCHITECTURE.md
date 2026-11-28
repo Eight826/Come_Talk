@@ -41,7 +41,7 @@ Come_Talk/Come_Talk/
 | Profile Gate | `ProfileCompletionView` | `UI/Auth/` | 完成 |
 | Home（2D 外框） | `HomeView` | `UI/Screens/Home/` | 完成 |
 | Home（3D 島嶼） | `EmotionIslandView` | `Scene3D/Bridge/` | 完成 |
-| Tasks | `TasksView` | `UI/Screens/Tasks/` | 占位 |
+| Tasks | `TasksView` | `UI/Screens/Tasks/` | 完成（即時任務、打卡、領取） |
 | Chat | `ChatView` | `UI/Screens/Chat/` | 完成（Tab 分頁） |
 | History | `HistoryView` | `UI/Screens/History/` | 完成 |
 | Profile | `ProfileView` | `UI/Screens/Profile/` | 完成 |
@@ -75,7 +75,7 @@ Come_TalkApp
 | `SessionManager` | Auth 身分（`isAuthenticated` / `userId`） | Root、MainTab、Home、History、Profile |
 | `AppearanceManager` | 淺／深／系統主題 | App、Profile |
 | `IslandGrowthCoordinator` | 依統整次數成長、併入動畫、mood | Root、MainTab、Home、Chat、EmotionIsland |
-| `IslandDecorationPlacementStore` | 裝飾選取與放置（本機 UserDefaults） | Root、Home、EmotionIsland |
+| `IslandDecorationPlacementStore` | 裝飾選取與放置（經 `DecorationRepository` 存 Firestore） | Root、Home、EmotionIsland |
 
 畫面級 ViewModel（如 `ChatViewModel`）使用 `@State`，不進全域 environment。
 
@@ -85,15 +85,35 @@ Come_TalkApp
 
 App Check：Debug → Debug Provider；Release → App Attest。
 
-## Firestore 資料模型
+## Firestore 資料模型（10 個實體）
 
 ```
-users/{userId}                          ← UserProfile
-users/{userId}/messages/{messageId}      ← 揮發對話（ChatMessage）
-users/{userId}/chat_history/{sessionId}  ← 統整報告（ChatHistorySession）
+users/{uid}                                   ← UserProfile
+users/{uid}/messages/{messageId}               ← 揮發對話（ChatMessage）
+users/{uid}/chat_history/{sessionId}           ← 統整報告（ChatHistorySession，含 mood）
+users/{uid}/island/state                       ← IslandState：xp, sessionCount, stage, mood, updatedAt
+users/{uid}/decorations/{x_y_z}                ← 裝飾放置：kindId, x, y, z, rotationSteps, placedAt
+users/{uid}/task_progress/{taskId-yyyy-MM-dd}  ← TaskProgress（里程碑為 {taskId}-milestone）
+users/{uid}/mood_logs/{autoId}                 ← MoodLog：mood, source(summary/checkin), sessionId, createdAt
+decoration_catalog/{kindId}                    ← DecorationCatalogItem：name, unlockLevel, isActive
+task_definitions/{taskId}                      ← TaskDefinition：title, type, rewardXP(≤100), isActive, order（擴充 metric, goal）
+help_resources/{id}                            ← HelpResource：name, phone, hours, scope, order, isActive
 ```
 
-Rules：僅 `request.auth.uid == userId` 可讀寫。
+- 路徑集中在 `Cloud/Repositories/FirestorePaths.swift`。
+- 等級 = `xp / 100 + 1`（`IslandGrowthProgress.from(xp:)`）；統整 +50 XP，任務獎勵另計。
+- `task_definitions.metric`：`summary`（完成統整 +1）、`checkin`（心情打卡 +1）、`sessions`（= 累積統整次數）；`goal` 為達成門檻（預設 1）。
+- 舊帳號沒有 `island/state` 時，首次載入以 `chat_history` count 聚合建立（xp 起始值受規則 +100 上限限制）。
+
+### 主要寫入流程
+
+| 動作 | 方式 | 位置 |
+|------|------|------|
+| 統整完成 | 單一 `WriteBatch`：chat_history + mood_logs + island/state（`FieldValue.increment`） | `ChatHistoryRepository.archiveSummary` |
+| 任務進度 | `runTransaction`（讀後寫，不覆蓋已領取） | `TaskRepository.recordSummaryCompleted / recordCheckin` |
+| 領取獎勵 | `runTransaction`：只有 `completed && !claimed` 才發 XP | `TaskRepository.claim` |
+| 歷史分頁 | 每頁 20 筆，`start(afterDocument:)`，游標型別 `ChatHistoryCursor` | `ChatHistoryRepository.loadPage` |
+| 求助資源 | 讀 `help_resources`，失敗退回 `HelpResource.fallback` | `HelpResourceRepository` |
 
 ### 非 Firestore 持久化
 
@@ -101,8 +121,7 @@ Rules：僅 `request.auth.uid == userId` 可讀寫。
 |------|------|
 | 外觀模式 | UserDefaults `appAppearanceMode` |
 | 聊天 session 活躍旗標 | UserDefaults `chatSessionWasActive` |
-| 裝飾物放置 | UserDefaults `island.decorationPlacements.{uid}` |
-| 島嶼成長視覺 | 記憶體；由 `chat_history` count 重算 |
+| 裝飾物放置（舊版） | UserDefaults `island.decorationPlacements.{uid}` → 首次載入自動上傳 Firestore 後刪除 |
 
 ## Chat → AI → 島嶼成長流程
 
@@ -126,9 +145,9 @@ ChatViewModel.summarizeAndFinish
 
 | 機制 | 資料來源 | 說明 |
 |------|----------|------|
-| 成長等級／XP | `chat_history` 文件數（count 聚合查詢） | `IslandGrowthProgress` 換算 level／XP |
+| 成長等級／XP | `island/state.xp`（缺文件時以 chat_history count 建立） | `IslandGrowthProgress.from(xp:)` 換算 level |
 | 衛星併入動畫 | Coordinator 狀態機 | 統整後排隊，離開 Chat 或回 Home 播放 |
-| 裝飾解鎖／放置 | 本機 UserDefaults | **不上雲**；依成長進度解鎖庫存 |
+| 裝飾解鎖／放置 | `users/{uid}/decorations` + `decoration_catalog` | 依統整次數解鎖庫存，再受目錄 isActive／unlockLevel 限制 |
 
 ## ViewModel → 依賴對照
 
@@ -139,7 +158,9 @@ ChatViewModel.summarizeAndFinish
 | `ProfileCompletionViewModel` | `AuthService`, `UserRepository` |
 | `HomeViewModel` | `UserRepository`, `ChatHistoryRepository` |
 | `ChatViewModel` | Gemini 服務、Message／History／User Repository |
-| `HistoryViewModel` | `ChatHistoryRepository` |
+| `HistoryViewModel` | `ChatHistoryRepository`（游標分頁、心情篩選） |
+| `TasksViewModel` | `TaskRepository`, `MoodLogRepository` |
+| `HelpResourcesViewModel` | `HelpResourceRepository` |
 | `ProfileViewModel` | `UserRepository`, `AuthService` |
 
 ## 新增功能慣例

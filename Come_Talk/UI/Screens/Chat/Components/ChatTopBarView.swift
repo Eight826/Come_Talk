@@ -2,7 +2,7 @@
 //  ChatTopBarView.swift
 //  Come_Talk
 //
-//  聊天視窗頂部列 — 頭像、標題、統整分析與關閉。
+//  聊天視窗頂部列 — 頭像、標題、求助資源、統整分析與關閉。
 //
 
 import SwiftUI
@@ -11,6 +11,7 @@ struct ChatTopBarView: View {
     var isSummarizing: Bool = false
     var canSummarize: Bool = true
     var onSummarize: () -> Void = {}
+    var onShowHelpResources: () -> Void = {}
     var onDismiss: () -> Void
 
     var body: some View {
@@ -25,6 +26,16 @@ struct ChatTopBarView: View {
             Spacer()
 
             HStack(spacing: 8) {
+                Button(action: onShowHelpResources) {
+                    Image(systemName: "lifepreserver")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color(hex: 0x701A75))
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color(hex: 0x701A75).opacity(0.08)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("求助資源")
+
                 Button(action: onSummarize) {
                     Group {
                         if isSummarizing {

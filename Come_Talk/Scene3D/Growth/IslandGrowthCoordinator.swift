@@ -2,7 +2,7 @@
 //  IslandGrowthCoordinator.swift
 //  Come_Talk
 //
-//  空島成長狀態與併入動畫協調（SceneKit 驅動視覺）。
+//  空島成長狀態與併入動畫協調（SceneKit 驅動視覺）。資料來源：users/{uid}/island/state。
 //
 
 import Foundation
@@ -32,11 +32,17 @@ final class IslandGrowthCoordinator {
     private(set) var isMergeAnimationActive = false
     private(set) var satelliteBlocks: [VoxelCoord] = []
     private(set) var mascotMood: MascotMood = .normal
+    /// island/state.xp（統整 +50、任務獎勵另計）；等級 = xp / 100 + 1
+    private(set) var xp = 0
 
     private let chatHistoryRepository = ChatHistoryRepository()
+    private let islandStateRepository = IslandStateRepository()
     private var mergeTask: Task<Void, Never>?
 
     var isHatched: Bool { committedSessionCount >= 1 }
+
+    var growthProgress: IslandGrowthProgress { .from(xp: xp) }
+    var level: Int { growthProgress.level }
 
     var existingBlocksForDisplay: [VoxelCoord] {
         if let pending = pendingMerge, mergePhase == .satelliteApproach {
@@ -70,16 +76,52 @@ final class IslandGrowthCoordinator {
         }
 
         do {
-            let count = try await chatHistoryRepository.historyCount(userId: userId)
+            let state = try await loadOrBootstrapState(userId: userId)
             guard pendingMerge == nil else { return }
-            committedSessionCount = count
-            displayBlocks = IslandLayoutBuilder.blocks(forSessionCount: count)
+            committedSessionCount = state.sessionCount
+            xp = state.xp
+            mascotMood = state.mood
+            displayBlocks = IslandLayoutBuilder.blocks(forSessionCount: state.sessionCount)
             mergePhase = .idle
             highlightBlocks = []
         } catch {
             committedSessionCount = 0
+            xp = 0
             displayBlocks = IslandLayoutBuilder.baseBlocks
         }
+    }
+
+    /// 讀 island/state；舊帳號沒有此文件時以 chat_history count 聚合建立。
+    private func loadOrBootstrapState(userId: String) async throws -> IslandState {
+        if let state = try await islandStateRepository.fetch(userId: userId) {
+            return state
+        }
+        let count = try await chatHistoryRepository.historyCount(userId: userId)
+        do {
+            return try await islandStateRepository.bootstrap(userId: userId, sessionCount: count)
+        } catch {
+            // 建立失敗（例如離線）仍以舊算法顯示
+            return IslandState(
+                xp: count * IslandGrowthProgress.xpPerSession,
+                sessionCount: count,
+                stage: count >= 1 ? .hatched : .egg,
+                mood: .normal,
+                updatedAt: nil
+            )
+        }
+    }
+
+    /// 統整寫入後：套用心情、XP，並排入衛星島併入動畫。
+    func applySummaryResult(_ state: IslandState) {
+        mascotMood = state.mood
+        xp = max(xp, state.xp)
+        queueExpansionAfterSummarize(newSessionCount: state.sessionCount)
+    }
+
+    /// 任務領取獎勵後本機同步 XP（伺服器已由 transaction 更新）。
+    func applyXPGain(_ amount: Int) {
+        guard amount > 0 else { return }
+        xp += amount
     }
 
     func applyDetectedMood(_ mood: MascotMood) {
@@ -119,6 +161,7 @@ final class IslandGrowthCoordinator {
     private func reset() {
         mergeTask?.cancel()
         committedSessionCount = 0
+        xp = 0
         displayBlocks = IslandLayoutBuilder.baseBlocks
         pendingMerge = nil
         mergePhase = .idle

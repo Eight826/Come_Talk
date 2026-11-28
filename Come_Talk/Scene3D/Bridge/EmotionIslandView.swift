@@ -16,9 +16,10 @@ struct EmotionIslandView: View {
     let mascotMood: MascotMood
 
     private var unlockedInventory: IslandDecorationInventory {
-        IslandDecorLayout.unlockedInventory(
-            forSessionCount: islandGrowth.scenerySessionCount,
-            isHatched: isHatched
+        decorationStore.unlockedInventory(
+            sessionCount: islandGrowth.scenerySessionCount,
+            isHatched: isHatched,
+            level: islandGrowth.level
         )
     }
 
@@ -61,7 +62,8 @@ struct EmotionIslandView: View {
                 at: coord,
                 blocks: islandGrowth.displayBlocks,
                 unlocked: unlockedInventory,
-                sessionCount: islandGrowth.scenerySessionCount
+                sessionCount: islandGrowth.scenerySessionCount,
+                level: islandGrowth.level
             )
         } else {
             decorationStore.pickUp(at: coord)

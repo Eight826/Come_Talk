@@ -18,6 +18,7 @@ struct HistoryView: View {
         ScrollView {
             VStack(spacing: 24) {
                 header
+                moodFilterBar
 
                 if viewModel.isLoading {
                     ProgressView()
@@ -30,7 +31,7 @@ struct HistoryView: View {
                         .multilineTextAlignment(.center)
                         .padding(.top, 24)
                 } else if viewModel.sessions.isEmpty {
-                    Text("尚無歷史對話")
+                    Text(viewModel.moodFilter == nil ? "尚無歷史對話" : "沒有「\(viewModel.moodFilter!.rawValue)」的報告")
                         .font(.system(size: 15))
                         .foregroundStyle(AppTheme.onSurfaceVariant)
                         .padding(.top, 40)
@@ -105,10 +106,63 @@ struct HistoryView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private var moodFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterChip(title: "全部", systemImage: nil, mood: nil)
+                ForEach(MascotMood.allCases) { mood in
+                    filterChip(title: mood.rawValue, systemImage: mood.systemImageName, mood: mood)
+                }
+            }
+        }
+        .accessibilityLabel("依心情篩選")
+    }
+
+    private func filterChip(title: String, systemImage: String?, mood: MascotMood?) -> some View {
+        let isSelected = viewModel.moodFilter == mood
+        return Button {
+            guard let userId = session.userId else { return }
+            Task { await viewModel.setMoodFilter(mood, userId: userId) }
+        } label: {
+            HStack(spacing: 4) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                }
+                Text(title)
+            }
+            .font(.system(size: 13, weight: .medium))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .foregroundStyle(isSelected ? Color.white : AppTheme.primary)
+            .background(
+                Capsule().fill(isSelected ? AppTheme.primary : AppTheme.primary.opacity(0.08))
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// LazyVStack：最後一列出現時載入下一頁（每頁 20 筆）
     private var sessionList: some View {
-        VStack(spacing: 12) {
-            ForEach(viewModel.sessions) { session in
-                historyRow(session: session)
+        LazyVStack(spacing: 12) {
+            ForEach(viewModel.sessions) { item in
+                historyRow(session: item)
+                    .onAppear {
+                        guard let userId = session.userId else { return }
+                        Task {
+                            await viewModel.loadNextPageIfNeeded(userId: userId, currentSession: item)
+                        }
+                    }
+            }
+
+            if viewModel.isLoadingMore {
+                ProgressView()
+                    .tint(AppTheme.primary)
+                    .padding(.vertical, 12)
+            } else if !viewModel.hasMore, viewModel.sessions.count >= HistoryViewModel.pageSize {
+                Text("已顯示全部紀錄")
+                    .font(.system(size: 12))
+                    .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.7))
+                    .padding(.vertical, 8)
             }
         }
     }
@@ -128,6 +182,12 @@ struct HistoryView: View {
                         Text(HistoryViewModel.formattedSavedAt(session.savedAt))
                             .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(AppTheme.onSurface)
+                        if let mood = session.mood {
+                            Image(systemName: mood.systemImageName)
+                                .font(.system(size: 13))
+                                .foregroundStyle(AppTheme.primary.opacity(0.8))
+                                .accessibilityLabel(mood.rawValue)
+                        }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 12, weight: .semibold))

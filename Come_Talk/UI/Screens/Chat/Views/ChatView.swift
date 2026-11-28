@@ -15,6 +15,7 @@ struct ChatView: View {
     @State private var viewModel: ChatViewModel
     @State private var inputText = ""
     @State private var showRecording = false
+    @State private var showHelpResources = false
 
     init(userId: String, onDismiss: @escaping (_ didCompleteSummary: Bool) -> Void) {
         self.userId = userId
@@ -33,6 +34,7 @@ struct ChatView: View {
                     isSummarizing: viewModel.isSummarizing,
                     canSummarize: viewModel.canSummarize,
                     onSummarize: { viewModel.summarizeAndFinish() },
+                    onShowHelpResources: { showHelpResources = true },
                     onDismiss: dismissChat
                 )
 
@@ -70,9 +72,8 @@ struct ChatView: View {
         .background(Color(hex: 0xE8DCF8).opacity(0.35))
         .animation(.easeInOut(duration: 0.3), value: showRecording)
         .onAppear {
-            viewModel.onSummarySaved = { newSessionCount, detectedMood in
-                islandGrowth.applyDetectedMood(detectedMood)
-                islandGrowth.queueExpansionAfterSummarize(newSessionCount: newSessionCount)
+            viewModel.onSummarySaved = { newState in
+                islandGrowth.applySummaryResult(newState)
             }
             viewModel.startObserving()
         }
@@ -83,6 +84,10 @@ struct ChatView: View {
                     await viewModel.dismissWithoutSummary()
                 }
             }
+        }
+        .sheet(isPresented: $showHelpResources) {
+            ChatHelpResourcesSheet(onClose: { showHelpResources = false })
+                .presentationDetents([.medium, .large])
         }
         .sheet(item: $viewModel.summaryPresentation) { presentation in
             ChatSummaryReportSheet(

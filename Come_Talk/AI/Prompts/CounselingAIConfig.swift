@@ -9,9 +9,11 @@ import FirebaseAILogic
 import Foundation
 
 enum CounselingAIConfig {
-    private static let campusCrisisResources = """
-        * 校內（中興大學）：健諮中心 04-22840241；學生安全輔導室（24 小時）04-22870885
-        """
+    /// 危機專線改由 help_resources 提供（HelpResourceCache）；
+    /// 尚未讀取或讀取失敗時，Cache 內是 HelpResource.fallback（即原本寫死的專線）。
+    private static var crisisResourceLines: String {
+        HelpResourceCache.resources.map(\.promptLine).joined(separator: "\n")
+    }
 
     static let generationConfig = GenerationConfig(
         temperature: 0.4,
@@ -58,10 +60,7 @@ enum CounselingAIConfig {
         使用者可能處於自傷、自殺、嚴重暴力或極度絕望情境。暫停探索、同理追問與深掘情緒。勿繼續反問。
         溫和、直接、具保護性地條列求助資源，鼓勵尋求實體協助。語氣堅定、關切。
         可參考開場：聽到你現在這麼痛苦，你的安全最重要，請讓專業人員陪你度過，可以聯絡：
-        \(campusCrisisResources)
-        * 全國安心專線：1925（24 小時免付費）
-        * 生命線：1995（24 小時）
-        * 張老師：1980
+        \(crisisResourceLines)
         """
     }
 

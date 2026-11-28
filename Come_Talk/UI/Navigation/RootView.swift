@@ -39,7 +39,7 @@ struct RootView: View {
         .task(id: session.userId) {
             await refreshProfileGate()
             await islandGrowth.loadFromHistory(userId: session.userId)
-            decorationStore.load(userId: session.userId)
+            await decorationStore.load(userId: session.userId)
         }
     }
 
