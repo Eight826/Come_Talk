@@ -74,11 +74,14 @@ final class ChatViewModel {
             await recoverOrphanedMessagesIfNeeded()
             if Self.sendRemoteHistoryToGemini {
                 priorSummaryContext = await loadPriorSummaryContext()
-                attachMessageListener()
+                // 由第一次 snapshot 帶著歷史初始化 Gemini（見 handleMessagesUpdate）
             } else {
                 priorSummaryContext = nil
+                // 先以空歷史初始化 Gemini，之後 snapshot 只負責同步畫面
                 initializeChatServiceIfNeeded()
             }
+            // 即時同步不受「是否送歷史給 Gemini」開關影響，一律開啟監聽
+            attachMessageListener()
             await loadUserPhotoURL()
         }
     }

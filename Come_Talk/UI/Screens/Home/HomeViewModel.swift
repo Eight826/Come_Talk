@@ -16,6 +16,8 @@ final class HomeViewModel {
     var displayName: String?
     var streakDays = 0
 
+    private static let streakLookbackDays = 30
+
     private let userRepository = UserRepository()
     private let chatHistoryRepository = ChatHistoryRepository()
 
@@ -47,7 +49,13 @@ final class HomeViewModel {
     private func loadStreak(userId: String) async {
         guard FirebaseBootstrap.isConfigured else { return }
         do {
-            let sessions = try await chatHistoryRepository.loadSessions(userId: userId)
+            // 只需近 30 天即可判斷連續天數（連續超過 30 天時顯示上限 30）
+            let since = Calendar.current.date(
+                byAdding: .day,
+                value: -(Self.streakLookbackDays - 1),
+                to: Calendar.current.startOfDay(for: Date())
+            ) ?? Date()
+            let sessions = try await chatHistoryRepository.loadSessions(userId: userId, since: since)
             streakDays = Self.consecutiveStreakDays(from: sessions.map(\.savedAt))
         } catch {
             streakDays = 0

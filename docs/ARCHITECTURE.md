@@ -126,7 +126,7 @@ ChatViewModel.summarizeAndFinish
 
 | 機制 | 資料來源 | 說明 |
 |------|----------|------|
-| 成長等級／XP | `chat_history` 文件數 | `IslandGrowthProgress` 換算 level／XP |
+| 成長等級／XP | `chat_history` 文件數（count 聚合查詢） | `IslandGrowthProgress` 換算 level／XP |
 | 衛星併入動畫 | Coordinator 狀態機 | 統整後排隊，離開 Chat 或回 Home 播放 |
 | 裝飾解鎖／放置 | 本機 UserDefaults | **不上雲**；依成長進度解鎖庫存 |
 

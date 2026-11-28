@@ -393,7 +393,7 @@
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 12.13.0;
+				minimumVersion = 12.15.0;
 			};
 		};
 		D3355A1D2FBFF070003A8B0B /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {

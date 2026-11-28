@@ -58,13 +58,41 @@ struct ChatHistoryRepository {
             .filter { !$0.displaySummary.isEmpty }
     }
 
+    /// 統整次數：伺服器端 count 聚合查詢，不下載文件、沒有 50 筆上限。
     func historyCount(userId: String) async throws -> Int {
+        guard FirebaseBootstrap.isConfigured else {
+            throw ChatHistoryRepositoryError.notConfigured
+        }
+
+        let snapshot = try await historyCollection(userId: userId)
+            .count
+            .getAggregation(source: .server)
+        return snapshot.count.intValue
+    }
+
+    /// 舊寫法：下載最多 `sessionLimit` 份文件再數（超過 50 次會卡住）。
+    /// 保留作為與 `historyCount` 的效能對比用，正式流程請勿使用。
+    func historyCountLegacy(userId: String) async throws -> Int {
         guard FirebaseBootstrap.isConfigured else {
             throw ChatHistoryRepositoryError.notConfigured
         }
 
         let sessions = try await loadSessions(userId: userId)
         return sessions.count
+    }
+
+    /// 只讀取 `since` 之後的報告（依 savedAt 由新到舊），供連續天數等近期統計使用。
+    func loadSessions(userId: String, since: Date) async throws -> [ChatHistorySession] {
+        guard FirebaseBootstrap.isConfigured else {
+            throw ChatHistoryRepositoryError.notConfigured
+        }
+
+        let snapshot = try await historyCollection(userId: userId)
+            .whereField("savedAt", isGreaterThanOrEqualTo: Timestamp(date: since))
+            .order(by: "savedAt", descending: true)
+            .getDocuments()
+
+        return snapshot.documents.compactMap { ChatHistorySession(document: $0) }
     }
 
     func hasAnyHistory(userId: String) async throws -> Bool {

@@ -57,7 +57,7 @@ users/{uid}/chat_history/{sessionId}（統整報告）
 6. 按 **統整分析** → Gemini 產生列點報告 → 寫入 `chat_history` → 清除 `messages` → 顯示報告 Sheet → 關閉後離開聊天
 7. 按 **X** 或手勢關閉聊天（未統整）→ 刪除 `messages`，不寫入 `chat_history`
 8. 底部「歷史」分頁 → 列出 `savedAt` 與摘要預覽；點擊可查看完整報告
-9. 再次開啟聊天 → 空白聊天室；Gemini 注入最近 2 份 `chat_history` 摘要作為跨 session 上下文
+9. 再次開啟聊天 → 空白聊天室；~~Gemini 注入最近 2 份 `chat_history` 摘要作為跨 session 上下文~~ **（目前關閉：`ChatViewModel.sendRemoteHistoryToGemini = false`）**
 10. Profile → 顯示頭像（OAuth 帳號）與登出
 
 ## 手動測試清單
@@ -81,16 +81,17 @@ users/{uid}/chat_history/{sessionId}（統整報告）
 - [ ] 對話後按「統整分析」→ 產生列點報告 → `chat_history` 有 `summary` + `savedAt`
 - [ ] 統整後 `messages` 清空；報告 Sheet 顯示；按「完成」關閉聊天室
 - [ ] 歷史分頁點該時間 → 顯示相同報告內容
+- [ ] 統整超過 50 次 → 島嶼等級持續成長（`historyCount` 改用 count 聚合查詢）
 - [ ] 統整失敗（例如斷網）→ 不寫入 history、不刪 messages、顯示錯誤 banner
 - [ ] 少於 2 則訊息按統整 → 顯示「對話內容不足」提示
 
 ### 跨 session 上下文
 
-- [ ] 已有 2 份以上統整報告後新開聊天 → AI 回覆能呼應過往摘要（不重複深問已統整主題）
+- [ ] ~~已有 2 份以上統整報告後新開聊天 → AI 回覆能呼應過往摘要（不重複深問已統整主題）~~ **目前關閉**（`sendRemoteHistoryToGemini = false`，開啟後才需測試）
 
 ### 其他
 
-- [ ] 同一帳號兩台裝置：A 送訊後 B 聊天視窗自動更新（揮發暫存）
+- [ ] 同一帳號兩台裝置：A 送訊後 B 聊天視窗自動更新（揮發暫存；監聽不受 `sendRemoteHistoryToGemini` 影響）
 - [ ] 新訊息出現時聊天列表自動捲至底部
 - [ ] Google 帳號頭像顯示於 Profile 與 user 訊息氣泡
 - [ ] 舊版 `chat_history`（含 `messages`）仍可點開並顯示相容提示
