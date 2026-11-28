@@ -1,0 +1,178 @@
+rules_version = '2';
+
+// Come Talk — Firestore Security Rules
+// 角色：
+//   - 本人：request.auth.uid == {uid}，只能存取 users/{uid} 與其子集合
+//   - 管理員：custom claim admin == true，只能寫全域目錄；**讀不到任何使用者資料**
+//   - 訪客（未登入）：只能讀 help_resources
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ───────────── 共用函式 ─────────────
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function data() {
+      return request.resource.data;
+    }
+
+    function moods() {
+      return ['normal', 'happy', 'sad', 'angry'];
+    }
+
+    function decorationKinds() {
+      return ['smallTree', 'bigTree', 'bench', 'lamp', 'path'];
+    }
+
+    function isNonEmptyString(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    function optionalString(field, maxLength) {
+      return !(field in data()) || (data()[field] is string && data()[field].size() <= maxLength);
+    }
+
+    // ───────────── 全域目錄（管理員維護） ─────────────
+
+    // decoration_catalog/{kindId}：name, unlockLevel, isActive
+    match /decoration_catalog/{kindId} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin()
+        && kindId in decorationKinds()
+        && isNonEmptyString(data().name, 50)
+        && data().unlockLevel is int && data().unlockLevel >= 1 && data().unlockLevel <= 100
+        && data().isActive is bool;
+      allow delete: if isAdmin();
+    }
+
+    // task_definitions/{taskId}：title, type, rewardXP(<=100), isActive, order（擴充：metric, goal）
+    match /task_definitions/{taskId} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin()
+        && isNonEmptyString(data().title, 100)
+        && data().type in ['daily', 'milestone']
+        && data().rewardXP is int && data().rewardXP >= 0 && data().rewardXP <= 100
+        && data().isActive is bool
+        && data().order is int
+        && (!('metric' in data()) || data().metric in ['summary', 'checkin', 'sessions'])
+        && (!('goal' in data()) || (data().goal is int && data().goal >= 1));
+      allow delete: if isAdmin();
+    }
+
+    // help_resources/{id}：name, phone, hours, scope, order, isActive（所有人可讀）
+    match /help_resources/{resourceId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isNonEmptyString(data().name, 100)
+        && isNonEmptyString(data().phone, 30)
+        && optionalString('hours', 100)
+        && data().scope in ['campus', 'national']
+        && data().order is int
+        && data().isActive is bool;
+      allow delete: if isAdmin();
+    }
+
+    // ───────────── 使用者私有資料（只有本人） ─────────────
+
+    match /users/{uid} {
+      // age：若有填，必須是 13–120 的整數
+      function validProfile() {
+        // email 允許空字串（Apple 隱藏信箱等情況）
+        return optionalString('email', 320)
+          && (!('age' in data()) || (data().age is int && data().age >= 13 && data().age <= 120))
+          && optionalString('displayName', 50)
+          && (!('gender' in data()) || data().gender in ['male', 'female', 'other', 'preferNotToSay'])
+          && optionalString('reasonForUse', 500)
+          && (!('authProvider' in data()) || data().authProvider in ['email', 'google', 'apple']);
+      }
+
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile();
+
+      // messages：揮發性暫存訊息
+      match /messages/{messageId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && data().text is string && data().text.size() <= 2000
+          && data().sender in ['user', 'assistant']
+          && data().createdAt is timestamp;
+      }
+
+      // chat_history：統整報告，建立後不可修改（可刪除）
+      match /chat_history/{sessionId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && data().savedAt is timestamp
+          && optionalString('summary', 20000)
+          && (!('messageCount' in data()) || (data().messageCount is int && data().messageCount >= 0))
+          && (!('mood' in data()) || data().mood in moods());
+        allow update: if false;
+      }
+
+      // island/state：xp 只能增加，每次最多 +100
+      match /island/{docId} {
+        function validIslandShape() {
+          return docId == 'state'
+            && data().xp is int && data().xp >= 0
+            && data().sessionCount is int && data().sessionCount >= 0
+            && data().stage in ['egg', 'hatched']
+            && data().mood in moods();
+        }
+
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && validIslandShape() && data().xp <= 100;
+        allow update: if isOwner(uid) && validIslandShape()
+          && data().xp >= resource.data.xp
+          && data().xp <= resource.data.xp + 100
+          && data().sessionCount >= resource.data.sessionCount;
+        allow delete: if false;
+      }
+
+      // decorations：島上放置的裝飾（文件 ID = x_y_z）
+      match /decorations/{decorationId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && data().kindId in decorationKinds()
+          && data().x is int && data().y is int && data().z is int
+          && data().rotationSteps is int && data().rotationSteps >= 0 && data().rotationSteps <= 3;
+      }
+
+      // task_progress：每日／里程碑進度；建立時必為未領取，已領取後不可改回
+      match /task_progress/{progressId} {
+        function validProgressShape() {
+          return isNonEmptyString(data().taskId, 100)
+            && data().progress is int && data().progress >= 0
+            && data().completed is bool
+            && data().claimed is bool
+            && (data().claimed == false || data().completed == true);
+        }
+
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && validProgressShape() && data().claimed == false;
+        allow update: if isOwner(uid) && validProgressShape()
+          && (resource.data.claimed == false || data().claimed == true);
+        allow delete: if false;
+      }
+
+      // mood_logs：只能新增
+      match /mood_logs/{logId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && data().mood in moods()
+          && data().source in ['summary', 'checkin']
+          && (!('sessionId' in data()) || data().sessionId is string);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

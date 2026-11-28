@@ -1,0 +1,28 @@
+{
+  "name": "come-talk-firebase",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Come Talk 後端（Firebase BaaS）：Firestore 規則、索引、規則測試、種子資料與管理腳本",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test:rules": "firebase emulators:exec --only firestore --project demo-come-talk \"mocha tests/rules.test.mjs --timeout 20000\"",
+    "emulators": "firebase emulators:start --project demo-come-talk",
+    "seed": "node scripts/seed.mjs",
+    "seed:emulator": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-come-talk node scripts/seed.mjs",
+    "set-admin": "node scripts/set-admin.mjs",
+    "explain": "node scripts/explain.mjs",
+    "admin:serve": "npx --yes http-server@14.1.1 admin -p 5050 -c-1"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "firebase-tools": "^15.37.0",
+    "mocha": "^12.0.3"
+  }
+}

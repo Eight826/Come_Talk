@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Come Talk 管理後台</title>
+  <style>
+    :root {
+      --bg: #f7f4fb;
+      --card: #ffffff;
+      --text: #2a2233;
+      --muted: #6b6276;
+      --primary: #701a75;
+      --primary-soft: #f3e8f6;
+      --danger: #b42318;
+      --border: #e6dfee;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #17131c;
+        --card: #221c29;
+        --text: #efe9f5;
+        --muted: #a89fb3;
+        --primary: #e0a3e6;
+        --primary-soft: #3a2a40;
+        --danger: #ff8a80;
+        --border: #3a3242;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .warn {
+      background: #fff4e5;
+      color: #7a4b00;
+      border: 1px solid #f5c26b;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+    .error { color: var(--danger); font-size: 13px; min-height: 18px; }
+    label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+    input, select {
+      font: inherit;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      min-width: 0;
+    }
+    button {
+      font: inherit;
+      border: 1px solid var(--primary);
+      background: var(--primary);
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+    button.ghost { background: transparent; color: var(--primary); }
+    button.small { padding: 3px 10px; font-size: 12px; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tabs button { background: transparent; color: var(--primary); }
+    .tabs button[aria-selected="true"] { background: var(--primary); color: #fff; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 16px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    tr.inactive td { opacity: 0.5; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .actions { display: flex; gap: 6px; }
+    .hidden { display: none !important; }
+    #login-form { display: grid; gap: 12px; max-width: 360px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Come Talk 管理後台</h1>
+    <div id="user-bar" class="hidden">
+      <span id="user-email" class="muted"></span>
+      <button id="logout-btn" class="ghost small">登出</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="config-warning" class="warn hidden">
+      尚未填入 Firebase Web 設定值。請把下方 <code>firebaseConfig</code> 的佔位文字換成 Firebase Console → 專案設定 → 網頁應用程式的設定。
+      本機測試可在網址加上 <code>?emulator=1</code> 連線模擬器。
+    </div>
+
+    <!-- 登入 -->
+    <section id="login-section" class="card hidden">
+      <h2>管理員登入</h2>
+      <p class="muted">需要具備 custom claim <code>admin: true</code> 的帳號（以 <code>npm run set-admin -- &lt;ADMIN_EMAIL&gt;</code> 設定）。</p>
+      <form id="login-form">
+        <label>Email <input id="login-email" type="email" autocomplete="username" required /></label>
+        <label>密碼 <input id="login-password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">登入</button>
+        <div id="login-error" class="error" role="alert"></div>
+      </form>
+    </section>
+
+    <!-- 非管理員 -->
+    <section id="denied-section" class="card hidden">
+      <h2>沒有管理員權限</h2>
+      <p class="muted">此帳號沒有 <code>admin</code> claim。若剛設定完，請登出後重新登入以刷新權杖。</p>
+    </section>
+
+    <!-- 管理介面 -->
+    <section id="admin-section" class="hidden">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="tasks" aria-selected="true">任務</button>
+        <button role="tab" data-tab="decorations" aria-selected="false">裝飾</button>
+        <button role="tab" data-tab="help" aria-selected="false">求助資源</button>
+      </nav>
+      <div id="global-error" class="error" role="alert"></div>
+
+      <!-- 任務 -->
+      <div id="tab-tasks" class="card">
+        <h2>任務定義 <span class="muted">task_definitions</span></h2>
+        <form id="task-form" class="form-grid">
+          <label>ID <input name="id" placeholder="daily_summary" pattern="[a-zA-Z0-9_\-]+" required /></label>
+          <label>標題 <input name="title" maxlength="100" required /></label>
+          <label>類型
+            <select name="type"><option value="daily">每日 daily</option><option value="milestone">里程碑 milestone</option></select>
+          </label>
+          <label>進度來源
+            <select name="metric">
+              <option value="summary">完成統整 summary</option>
+              <option value="checkin">心情打卡 checkin</option>
+              <option value="sessions">累積統整次數 sessions</option>
+            </select>
+          </label>
+          <label>目標 goal <input name="goal" type="number" min="1" value="1" required /></label>
+          <label>獎勵 XP（≤100） <input name="rewardXP" type="number" min="0" max="100" value="20" required /></label>
+          <button type="submit">新增 / 覆寫</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>排序</th><th>ID</th><th>標題</th><th>類型</th><th>進度來源</th><th>目標</th><th>XP</th><th>狀態</th><th>操作</th></tr></thead>
+            <tbody id="task-rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 裝飾 -->
+      <div id="tab-decorations" class="card hidden">
+        <h2>裝飾目錄 <span class="muted">decoration_catalog（依解鎖等級排序）</span></h2>
+        <form id="decoration-form" class="form-grid">
+          <label>種類 kindId
+            <select name="kindId">
+              <option value="smallTree">smallTree 小樹</option>
+              <option value="bigTree">bigTree 大樹</option>
+              <option value="bench">bench 長椅</option>
+              <option value="lamp">lamp 路燈</option>
+              <option value="path">path 道路</option>
+            </select>
+          </label>
+          <label>名稱 <input name="name" maxlength="50" required /></label>
+          <label>解鎖等級 <input name="unlockLevel" type="number" min="1" max="100" value="1" required /></label>
+          <button type="submit">新增 / 覆寫</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>kindId</th><th>名稱</th><th>解鎖等級</th><th>狀態</th><th>操作</th></tr></thead>
+            <tbody id="decoration-rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 求助資源 -->
+      <div id="tab-help" class="card hidden">
+        <h2>求助資源 <span class="muted">help_resources</span></h2>
+        <form id="help-form" class="form-grid">
+          <label>ID <input name="id" placeholder="national_1925" pattern="[a-zA-Z0-9_\-]+" required /></label>
+          <label>名稱 <input name="name" maxlength="100" required /></label>
+          <label>電話 <input name="phone" maxlength="30" required /></label>
+          <label>服務時間 <input name="hours" maxlength="100" placeholder="24 小時" /></label>
+          <label>範圍
+            <select name="scope"><option value="campus">校內 campus</option><option value="national">全國 national</option></select>
+          </label>
+          <button type="submit">新增 / 覆寫</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>排序</th><th>ID</th><th>名稱</th><th>電話</th><th>時間</th><th>範圍</th><th>狀態</th><th>操作</th></tr></thead>
+            <tbody id="help-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
+    import {
+      getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, connectAuthEmulator,
+    } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+    import {
+      getFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, query, orderBy,
+      setDoc, updateDoc, writeBatch,
+    } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+
+    // ⚠️ 請換成 Firebase Console → 專案設定 → 一般 → 你的網頁應用程式 的設定值
+    const firebaseConfig = {
+      apiKey: '<FIREBASE_WEB_API_KEY>',
+      authDomain: '<FIREBASE_PROJECT_ID>.firebaseapp.com',
+      projectId: '<FIREBASE_PROJECT_ID>',
+      appId: '<FIREBASE_WEB_APP_ID>',
+    };
+
+    const useEmulator = new URLSearchParams(location.search).has('emulator');
+    const hasPlaceholder = Object.values(firebaseConfig).some((v) => v.includes('<'));
+    if (useEmulator) {
+      firebaseConfig.apiKey = 'demo-key';
+      firebaseConfig.projectId = 'demo-come-talk';
+      firebaseConfig.authDomain = 'demo-come-talk.firebaseapp.com';
+    } else if (hasPlaceholder) {
+      document.getElementById('config-warning').classList.remove('hidden');
+    }
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    if (useEmulator) {
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const show = (id, visible) => $(id).classList.toggle('hidden', !visible);
+    const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+    const reportError = (error) => {
+      console.error(error);
+      $('global-error').textContent = error?.code === 'permission-denied'
+        ? '權限不足（PERMISSION_DENIED）：請確認帳號具備 admin claim，或欄位是否符合規則。'
+        : `操作失敗：${error?.message ?? error}`;
+    };
+
+    // ───────── 登入與權限 ─────────
+    let unsubscribers = [];
+    const stopListeners = () => { unsubscribers.forEach((u) => u()); unsubscribers = []; };
+
+    $('login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      $('login-error').textContent = '';
+      try {
+        await signInWithEmailAndPassword(auth, $('login-email').value.trim(), $('login-password').value);
+        $('login-password').value = '';
+      } catch (error) {
+        $('login-error').textContent = `登入失敗：${error.code ?? error.message}`;
+      }
+    });
+    $('logout-btn').addEventListener('click', () => signOut(auth));
+
+    onAuthStateChanged(auth, async (user) => {
+      stopListeners();
+      show('user-bar', !!user);
+      $('user-email').textContent = user?.email ?? '';
+      if (!user) {
+        show('login-section', true); show('denied-section', false); show('admin-section', false);
+        return;
+      }
+      const token = await user.getIdTokenResult(true);
+      const isAdmin = token.claims.admin === true;
+      show('login-section', false);
+      show('denied-section', !isAdmin);
+      show('admin-section', isAdmin);
+      if (isAdmin) startListeners();
+    });
+
+    // ───────── 分頁 ─────────
+    document.querySelectorAll('[data-tab]').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === button)));
+        for (const name of ['tasks', 'decorations', 'help']) {
+          show(`tab-${name}`, name === button.dataset.tab);
+        }
+      });
+    });
+
+    // ───────── 共用：排序（交換相鄰兩筆的 order）與啟用切換 ─────────
+    async function swapOrder(collectionName, items, index, delta) {
+      const other = items[index + delta];
+      const current = items[index];
+      if (!other) return;
+      const batch = writeBatch(db);
+      batch.update(doc(db, collectionName, current.id), { order: other.order });
+      batch.update(doc(db, collectionName, other.id), { order: current.order });
+      await batch.commit();
+    }
+
+    async function toggleActive(collectionName, item) {
+      await updateDoc(doc(db, collectionName, item.id), { isActive: !item.isActive });
+    }
+
+    const nextOrder = (items) => items.reduce((max, item) => Math.max(max, item.order ?? 0), 0) + 1;
+    const statusBadge = (active) => `<span class="badge">${active ? '啟用中' : '已停用'}</span>`;
+
+    function bindRowActions(tbody, collectionName, items) {
+      tbody.querySelectorAll('button[data-action]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const index = Number(button.dataset.index);
+          button.disabled = true;
+          try {
+            if (button.dataset.action === 'up') await swapOrder(collectionName, items, index, -1);
+            if (button.dataset.action === 'down') await swapOrder(collectionName, items, index, 1);
+            if (button.dataset.action === 'toggle') await toggleActive(collectionName, items[index]);
+            if (button.dataset.action === 'level-up') {
+              await updateDoc(doc(db, collectionName, items[index].id), { unlockLevel: items[index].unlockLevel + 1 });
+            }
+            if (button.dataset.action === 'level-down') {
+              await updateDoc(doc(db, collectionName, items[index].id), { unlockLevel: Math.max(1, items[index].unlockLevel - 1) });
+            }
+          } catch (error) {
+            reportError(error);
+          } finally {
+            button.disabled = false;
+          }
+        });
+      });
+    }
+
+    const orderButtons = (index, length) => `
+      <button class="ghost small" data-action="up" data-index="${index}" ${index === 0 ? 'disabled' : ''} aria-label="上移">↑</button>
+      <button class="ghost small" data-action="down" data-index="${index}" ${index === length - 1 ? 'disabled' : ''} aria-label="下移">↓</button>`;
+    const toggleButton = (index, active) =>
+      `<button class="ghost small" data-action="toggle" data-index="${index}">${active ? '停用' : '啟用'}</button>`;
+
+    // ───────── 即時列表（onSnapshot） ─────────
+    let tasks = [];
+    let helpResources = [];
+    let decorations = [];
+
+    function startListeners() {
+      unsubscribers.push(onSnapshot(
+        query(collection(db, 'task_definitions'), orderBy('order')),
+        (snapshot) => {
+          tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const tbody = $('task-rows');
+          tbody.innerHTML = tasks.map((t, i) => `
+            <tr class="${t.isActive ? '' : 'inactive'}">
+              <td>${escapeHTML(t.order)}</td>
+              <td>${escapeHTML(t.id)}</td>
+              <td>${escapeHTML(t.title)}</td>
+              <td>${escapeHTML(t.type)}</td>
+              <td>${escapeHTML(t.metric ?? '')}</td>
+              <td>${escapeHTML(t.goal ?? 1)}</td>
+              <td>${escapeHTML(t.rewardXP)}</td>
+              <td>${statusBadge(t.isActive)}</td>
+              <td class="actions">${orderButtons(i, tasks.length)}${toggleButton(i, t.isActive)}</td>
+            </tr>`).join('') || '<tr><td colspan="9" class="muted">尚無任務</td></tr>';
+          bindRowActions(tbody, 'task_definitions', tasks);
+        },
+        reportError,
+      ));
+
+      unsubscribers.push(onSnapshot(
+        query(collection(db, 'help_resources'), orderBy('order')),
+        (snapshot) => {
+          helpResources = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const tbody = $('help-rows');
+          tbody.innerHTML = helpResources.map((r, i) => `
+            <tr class="${r.isActive ? '' : 'inactive'}">
+              <td>${escapeHTML(r.order)}</td>
+              <td>${escapeHTML(r.id)}</td>
+              <td>${escapeHTML(r.name)}</td>
+              <td>${escapeHTML(r.phone)}</td>
+              <td>${escapeHTML(r.hours)}</td>
+              <td>${escapeHTML(r.scope)}</td>
+              <td>${statusBadge(r.isActive)}</td>
+              <td class="actions">${orderButtons(i, helpResources.length)}${toggleButton(i, r.isActive)}</td>
+            </tr>`).join('') || '<tr><td colspan="8" class="muted">尚無資源</td></tr>';
+          bindRowActions(tbody, 'help_resources', helpResources);
+        },
+        reportError,
+      ));
+
+      unsubscribers.push(onSnapshot(
+        collection(db, 'decoration_catalog'),
+        (snapshot) => {
+          decorations = snapshot.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.unlockLevel - b.unlockLevel) || a.id.localeCompare(b.id));
+          const tbody = $('decoration-rows');
+          tbody.innerHTML = decorations.map((d, i) => `
+            <tr class="${d.isActive ? '' : 'inactive'}">
+              <td>${escapeHTML(d.id)}</td>
+              <td>${escapeHTML(d.name)}</td>
+              <td>Lv.${escapeHTML(d.unlockLevel)}</td>
+              <td>${statusBadge(d.isActive)}</td>
+              <td class="actions">
+                <button class="ghost small" data-action="level-down" data-index="${i}" ${d.unlockLevel <= 1 ? 'disabled' : ''} aria-label="解鎖等級 -1">Lv −</button>
+                <button class="ghost small" data-action="level-up" data-index="${i}" aria-label="解鎖等級 +1">Lv ＋</button>
+                ${toggleButton(i, d.isActive)}
+              </td>
+            </tr>`).join('') || '<tr><td colspan="5" class="muted">尚無裝飾</td></tr>';
+          bindRowActions(tbody, 'decoration_catalog', decorations);
+        },
+        reportError,
+      ));
+    }
+
+    // ───────── 新增表單 ─────────
+    function bindForm(formId, buildDoc) {
+      const form = $(formId);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        $('global-error').textContent = '';
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const values = Object.fromEntries(new FormData(form).entries());
+          const { path, data } = buildDoc(values);
+          await setDoc(doc(db, ...path), data);
+          form.reset();
+        } catch (error) {
+          reportError(error);
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    }
+
+    bindForm('task-form', (v) => {
+      const existing = tasks.find((t) => t.id === v.id);
+      return {
+        path: ['task_definitions', v.id.trim()],
+        data: {
+          title: v.title.trim(),
+          type: v.type,
+          metric: v.metric,
+          goal: Math.max(1, parseInt(v.goal, 10) || 1),
+          rewardXP: Math.min(100, Math.max(0, parseInt(v.rewardXP, 10) || 0)),
+          isActive: existing?.isActive ?? true,
+          order: existing?.order ?? nextOrder(tasks),
+        },
+      };
+    });
+
+    bindForm('help-form', (v) => {
+      const existing = helpResources.find((r) => r.id === v.id);
+      return {
+        path: ['help_resources', v.id.trim()],
+        data: {
+          name: v.name.trim(),
+          phone: v.phone.trim(),
+          hours: v.hours.trim(),
+          scope: v.scope,
+          isActive: existing?.isActive ?? true,
+          order: existing?.order ?? nextOrder(helpResources),
+        },
+      };
+    });
+
+    bindForm('decoration-form', (v) => {
+      const existing = decorations.find((d) => d.id === v.kindId);
+      return {
+        path: ['decoration_catalog', v.kindId],
+        data: {
+          name: v.name.trim(),
+          unlockLevel: Math.max(1, parseInt(v.unlockLevel, 10) || 1),
+          isActive: existing?.isActive ?? true,
+        },
+      };
+    });
+  </script>
+</body>
+</html>

@@ -24,11 +24,8 @@
 		D3355A1F2FBFF090003A8B0B /* Exceptions for "Come_Talk" folder in "Come_Talk" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				.firebaserc,
 				AI/README.md,
 				"Cloud/Config/OAuth-Info.plist",
-				Cloud/Firestore/README.md,
-				firebase.json,
 			);
 			target = D33559BF2FBF4947003A8B0B /* Come_Talk */;
 		};

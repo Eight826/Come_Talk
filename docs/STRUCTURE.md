@@ -48,6 +48,16 @@ Come_Talk/                          ← Xcode / Git 專案根
 │   ├── STRUCTURE.md                ← 本文件
 │   ├── FIREBASE_AUTH_FIRESTORE_SETUP.md
 │   └── FIREBASE_AI_SETUP.md
+├── firebase/                       ← 後端（BaaS）設定與腳本，不納入 Xcode target
+│   ├── firebase.json / .firebaserc
+│   ├── firestore.rules             ← Security Rules（本人／管理員 claim／欄位驗證）
+│   ├── firestore.indexes.json      ← 複合索引
+│   ├── package.json                ← npm scripts（test:rules、seed、set-admin、explain）
+│   ├── tests/rules.test.mjs        ← 規則測試（模擬器 + mocha）
+│   ├── scripts/                    ← seed.mjs、set-admin.mjs、explain.mjs
+│   ├── seed/seed.json              ← 全域目錄種子資料
+│   ├── admin/index.html            ← 網頁管理後台
+│   └── README.md
 ├── .agents/                        ← Cursor agent skills（非 App 程式碼）
 │
 └── Come_Talk/                      ← App 原始碼根
@@ -63,10 +73,6 @@ Come_Talk/                          ← Xcode / Git 專案根
     │   │   ├── GoogleService-Info.plist
     │   │   ├── GoogleService-Info.plist.example
     │   │   └── OAuth-Info.plist
-    │   ├── Firestore/
-    │   │   ├── firestore.rules
-    │   │   ├── firestore.indexes.json
-    │   │   └── README.md
     │   ├── Bootstrap/
     │   │   ├── FirebaseBootstrap.swift
     │   │   └── ComeTalkAppCheckProviderFactory.swift
@@ -216,8 +222,6 @@ Come_Talk/                          ← Xcode / Git 專案根
     │       ├── MascotSad.imageset/
     │       └── MascotAngry.imageset/
     │
-    ├── firebase.json
-    ├── .firebaserc
     └── Come_Talk.entitlements
 ```
 
@@ -225,7 +229,7 @@ Come_Talk/                          ← Xcode / Git 專案根
 
 | 想找什麼 | 去哪裡 |
 |----------|--------|
-| Firestore 規則、部署 | `Cloud/Firestore/` |
+| Firestore 規則、索引、部署、種子與管理腳本 | 專案根 `firebase/` |
 | Google / Firebase 設定檔 | `Cloud/Config/` |
 | 登入、Firestore CRUD | `Cloud/Auth/`、`Cloud/Repositories/` |
 | 使用者 profile 模型 | `Cloud/Models/` |
@@ -235,7 +239,7 @@ Come_Talk/                          ← Xcode / Git 專案根
 | 危機關鍵字偵測 | `AI/Safety/` |
 | 登入註冊畫面 | `UI/Auth/` |
 | 首頁 2D 外框、裝飾庫存 UI | `UI/Screens/Home/` |
-| 任務分頁（占位） | `UI/Screens/Tasks/` |
+| 任務分頁 | `UI/Screens/Tasks/` |
 | 聊天、歷史、個人頁 | `UI/Screens/Chat\|History\|Profile/` |
 | Tab 導覽（五分頁） | `UI/Navigation/` |
 | 主題色、共用元件 | `UI/Shared/` |
@@ -248,9 +252,12 @@ Come_Talk/                          ← Xcode / Git 專案根
 ## 常用指令
 
 ```bash
-# 部署 Firestore rules（firebase.json 在 App 根目錄）
-cd Come_Talk/Come_Talk
-firebase deploy --only firestore:rules
+# 部署 Firestore rules 與索引（firebase.json 在 firebase/）
+cd firebase
+npx firebase deploy --only firestore:rules,firestore:indexes
+
+# 規則測試（自動啟動 Firestore 模擬器）
+cd firebase && npm install && npm run test:rules
 
 # 編譯
 cd Come_Talk

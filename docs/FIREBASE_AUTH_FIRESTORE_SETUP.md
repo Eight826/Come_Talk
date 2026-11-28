@@ -18,17 +18,20 @@
 2. SPM 依賴：`GoogleSignIn-iOS`、`SDWebImageSwiftUI`（見 `project.pbxproj`）
 3. `OAuth-Info.plist` URL Types 必須與 `REVERSED_CLIENT_ID` 一致，Google 登入 callback 才會成功
 
-## 部署 Security Rules
+## 部署 Security Rules 與索引
 
-在 App 原始碼根目錄 `Come_Talk/Come_Talk/` 執行：
+Firebase 設定集中在專案根目錄的 `firebase/`：
 
 ```bash
-cd Come_Talk/Come_Talk
-npx -y firebase-tools@latest login
-npx -y firebase-tools@latest deploy --only firestore:rules
+cd firebase
+npm install
+npx firebase login
+npx firebase deploy --only firestore:rules,firestore:indexes
 ```
 
-規則檔：[`firestore.rules`](../Come_Talk/Cloud/Firestore/firestore.rules) — 僅允許 `request.auth.uid == userId` 讀寫 `users/{uid}` 與其子集合 `messages`、`chat_history`。
+- 規則檔：[`firebase/firestore.rules`](../firebase/firestore.rules) — 使用者資料僅本人可存取；全域目錄（`decoration_catalog`、`task_definitions`、`help_resources`）只有 custom claim `admin == true` 可寫。
+- 索引檔：[`firebase/firestore.indexes.json`](../firebase/firestore.indexes.json) — `chat_history`（mood ↑, savedAt ↓）、`task_definitions`（isActive ↑, order ↑）。
+- 規則測試：`npm run test:rules`（自動啟動模擬器）。
 
 ## 資料結構
 

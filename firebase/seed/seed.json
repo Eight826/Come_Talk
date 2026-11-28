@@ -1,0 +1,89 @@
+{
+  "decoration_catalog": {
+    "smallTree": { "name": "小樹", "unlockLevel": 1, "isActive": true },
+    "bench": { "name": "長椅", "unlockLevel": 1, "isActive": true },
+    "lamp": { "name": "路燈", "unlockLevel": 1, "isActive": true },
+    "path": { "name": "道路", "unlockLevel": 2, "isActive": true },
+    "bigTree": { "name": "大樹", "unlockLevel": 3, "isActive": true }
+  },
+  "task_definitions": {
+    "daily_summary": {
+      "title": "今天完成一次統整",
+      "type": "daily",
+      "rewardXP": 30,
+      "isActive": true,
+      "order": 1,
+      "metric": "summary",
+      "goal": 1
+    },
+    "daily_checkin": {
+      "title": "今天心情打卡",
+      "type": "daily",
+      "rewardXP": 20,
+      "isActive": true,
+      "order": 2,
+      "metric": "checkin",
+      "goal": 1
+    },
+    "milestone_sessions_5": {
+      "title": "累積完成 5 次統整",
+      "type": "milestone",
+      "rewardXP": 100,
+      "isActive": true,
+      "order": 10,
+      "metric": "sessions",
+      "goal": 5
+    },
+    "milestone_sessions_20": {
+      "title": "累積完成 20 次統整",
+      "type": "milestone",
+      "rewardXP": 100,
+      "isActive": true,
+      "order": 11,
+      "metric": "sessions",
+      "goal": 20
+    }
+  },
+  "help_resources": {
+    "nchu_health": {
+      "name": "中興大學健諮中心",
+      "phone": "04-22840241",
+      "hours": "",
+      "scope": "campus",
+      "order": 1,
+      "isActive": true
+    },
+    "nchu_safety": {
+      "name": "中興大學學生安全輔導室",
+      "phone": "04-22870885",
+      "hours": "24 小時",
+      "scope": "campus",
+      "order": 2,
+      "isActive": true
+    },
+    "national_1925": {
+      "name": "全國安心專線",
+      "phone": "1925",
+      "hours": "24 小時免付費",
+      "scope": "national",
+      "order": 3,
+      "isActive": true
+    },
+    "national_1995": {
+      "name": "生命線",
+      "phone": "1995",
+      "hours": "24 小時",
+      "scope": "national",
+      "order": 4,
+      "isActive": true
+    },
+    "national_1980": {
+      "name": "張老師",
+      "phone": "1980",
+      "hours": "",
+      "scope": "national",
+      "order": 5,
+      "isActive": true
+    }
+  }
+}

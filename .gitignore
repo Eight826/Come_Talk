@@ -49,6 +49,11 @@ Secrets.xcconfig
 **/Secrets.xcconfig
 **/GoogleService-Info.plist
 !**/GoogleService-Info.plist.example
+serviceAccountKey*.json
+**/serviceAccountKey*.json
+
+# Node（firebase/ 腳本與規則測試）
+node_modules/
 
 # Firebase local emulators / cache
 .firebase/
