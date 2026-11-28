@@ -2,7 +2,7 @@
 //  MascotMood.swift
 //  Come_Talk
 //
-//  後端模型：吉祥物表情狀態（對應像素圖資源）。
+//  後端模型：吉祥物表情狀態（對應 Models/*.usdz）。
 //
 
 import SwiftUI
@@ -36,8 +36,8 @@ enum MascotMood: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Assets.xcassets 中的圖片名稱
-    var assetName: String {
+    /// Scene3D/Characters/Models 內的 USDZ 資源名（不含副檔名）
+    var usdzResourceName: String {
         switch self {
         case .normal: return "MascotNormal"
         case .happy: return "MascotHappy"
@@ -45,6 +45,9 @@ enum MascotMood: String, CaseIterable, Identifiable {
         case .angry: return "MascotAngry"
         }
     }
+
+    /// 舊像素圖名稱（Assets.xcassets 備用）
+    var assetName: String { usdzResourceName }
 
     /// 測試面板用圖示
     var systemImageName: String {

@@ -2,73 +2,74 @@
 //  EggSceneNode.swift
 //  Come_Talk
 //
-//  SceneKit 未孵化蛋 — 虹彩球體 + 呼吸光暈。
+//  SceneKit 未孵化蛋 — Models/egg.usdz。
 //
 
 import SceneKit
+import UIKit
 
 @MainActor
 enum EggSceneNode {
+    private static let usdzResourceName = "egg"
+    /// 比一個島嶼格子（1.0）再小一點
+    private static let targetHeight: Float = 0.78
+
+    /// 島面頂部世界 Y（方塊 y=1 頂面 = 2.0）
+    static let islandSurfaceY: Float = 2.0
+    /// 略浮於島面上方
+    static let hoverOffset: Float = 0.18
+
     static func makeNode(name: String = "Aria") -> SCNNode {
         let root = SCNNode()
         root.name = "eggRoot"
 
-        let glowSphere = SCNSphere(radius: 1.4)
-        let glowMaterial = SCNMaterial()
-        glowMaterial.diffuse.contents = IslandSceneColors.eggGlow.withAlphaComponent(0.25)
-        glowMaterial.emission.contents = IslandSceneColors.eggGlow.withAlphaComponent(0.35)
-        glowMaterial.transparency = 0.6
-        glowSphere.materials = [glowMaterial]
-        let glowNode = SCNNode(geometry: glowSphere)
-        glowNode.name = "eggGlow"
-        root.addChildNode(glowNode)
+        guard let model = SceneUSDZLoader.loadContentNode(
+            named: usdzResourceName,
+            targetHeight: targetHeight,
+            alignFeetToGround: true
+        ) else {
+            return root
+        }
 
-        let eggSphere = SCNSphere(radius: 1.0)
-        let eggMaterial = SCNMaterial()
-        eggMaterial.diffuse.contents = UIColor.white.withAlphaComponent(0.85)
-        eggMaterial.emission.contents = IslandSceneColors.eggBlue.withAlphaComponent(0.2)
-        eggMaterial.roughness.contents = 0.15
-        eggMaterial.metalness.contents = 0.1
-        eggMaterial.lightingModel = .physicallyBased
-        eggSphere.materials = [eggMaterial]
-        let eggNode = SCNNode(geometry: eggSphere)
-        eggNode.name = "eggBody"
-        root.addChildNode(eggNode)
+        model.name = "eggBody"
+        IslandSceneArt.applyHeroEggMaterials(to: model)
+        IslandSceneArt.attachContactShadow(to: root, radius: 0.42, opacity: 0.24)
+        root.addChildNode(model)
 
+        if !name.isEmpty {
+            attachNameLabel(name, to: model)
+        }
+
+        startAnimations(on: root, eggNode: model)
+        return root
+    }
+
+    private static func attachNameLabel(_ name: String, to parent: SCNNode) {
         let text = SCNText(string: name, extrusionDepth: 0.02)
-        text.font = UIFont.systemFont(ofSize: 0.18, weight: .medium)
+        text.font = UIFont.systemFont(ofSize: 0.12, weight: .medium)
         text.flatness = 0.1
         let textMaterial = SCNMaterial()
-        textMaterial.diffuse.contents = IslandSceneColors.primaryFixedDim.withAlphaComponent(0.5)
+        textMaterial.diffuse.contents = IslandSceneColors.primaryFixedDim.withAlphaComponent(0.55)
         text.materials = [textMaterial]
         let textNode = SCNNode(geometry: text)
         let (minBound, maxBound) = textNode.boundingBox
         let textWidth = maxBound.x - minBound.x
-        textNode.position = SCNVector3(-textWidth / 2, 0.05, 0.52)
-        textNode.scale = SCNVector3(0.35, 0.35, 0.35)
-        eggNode.addChildNode(textNode)
-
-        startAnimations(on: root, glowNode: glowNode, eggNode: eggNode)
-        return root
+        textNode.position = SCNVector3(-textWidth / 2, targetHeight * 0.35, 0.22)
+        textNode.scale = SCNVector3(0.28, 0.28, 0.28)
+        parent.addChildNode(textNode)
     }
 
-    private static func startAnimations(on root: SCNNode, glowNode: SCNNode, eggNode: SCNNode) {
-        let floatUp = SCNAction.moveBy(x: 0, y: 0.25, z: 0, duration: 1.5)
-        let floatDown = SCNAction.moveBy(x: 0, y: -0.25, z: 0, duration: 1.5)
+    private static func startAnimations(on root: SCNNode, eggNode: SCNNode) {
+        let floatUp = SCNAction.moveBy(x: 0, y: 0.1, z: 0, duration: 1.5)
+        let floatDown = SCNAction.moveBy(x: 0, y: -0.1, z: 0, duration: 1.5)
         floatUp.timingMode = .easeInEaseOut
         floatDown.timingMode = .easeInEaseOut
         root.runAction(.repeatForever(.sequence([floatUp, floatDown])))
 
-        let breatheUp = SCNAction.scale(to: 1.04, duration: 1.25)
-        let breatheDown = SCNAction.scale(to: 1.0, duration: 1.25)
+        let breatheUp = SCNAction.scale(by: 1.04, duration: 1.25)
+        let breatheDown = SCNAction.scale(by: 1.0 / 1.04, duration: 1.25)
         breatheUp.timingMode = .easeInEaseOut
         breatheDown.timingMode = .easeInEaseOut
         eggNode.runAction(.repeatForever(.sequence([breatheUp, breatheDown])))
-
-        let glowUp = SCNAction.scale(to: 1.08, duration: 1.0)
-        let glowDown = SCNAction.scale(to: 1.0, duration: 1.0)
-        glowUp.timingMode = .easeInEaseOut
-        glowDown.timingMode = .easeInEaseOut
-        glowNode.runAction(.repeatForever(.sequence([glowUp, glowDown])))
     }
 }

@@ -2,7 +2,7 @@
 //  MascotSceneNode.swift
 //  Come_Talk
 //
-//  SceneKit 吉祥物 — 像素圖 billboard + 島上行走。
+//  SceneKit 吉祥物 — Models/*.usdz + 島上行走。
 //
 
 import SceneKit
@@ -11,54 +11,50 @@ import UIKit
 @MainActor
 final class MascotSceneNode {
     let rootNode = SCNNode()
-    private let spriteNode = SCNNode()
-    private static let spriteSize: CGFloat = 0.9
+    private let visualRoot = SCNNode()
     private var walkingTask: Task<Void, Never>?
     private var currentBlock: VoxelCoord?
     private var blocks: [VoxelCoord] = []
-    private var lastMoveLocalDelta = SCNVector3(1, 0, 0)
-    private var islandYawRadians: Float = 0
+    private var placements: [IslandDecorationPlacement] = []
+    private var lastMoveLocalDelta = SCNVector3(0, 0, 1)
     private var isWalkingEnabled = true
-
-    /// 固定相機在 XZ 平面的右方向（對應 IslandSceneController 主相機）。
-    private static let cameraRightXZ: (x: Float, z: Float) = {
-        let viewX: Float = -6
-        let viewZ: Float = -8
-        let length = sqrt(viewX * viewX + viewZ * viewZ)
-        return (viewZ / length, -viewX / length)
-    }()
-
-    private static let textureFlipTransform: SCNMatrix4 = {
-        let flip = SCNMatrix4MakeScale(-1, 1, 1)
-        let offset = SCNMatrix4MakeTranslation(1, 0, 0)
-        return SCNMatrix4Mult(offset, flip)
-    }()
+    private var currentMood: MascotMood?
 
     init() {
         rootNode.name = "mascotRoot"
-        spriteNode.name = "mascotSprite"
-        // root 對齊方塊頂面（腳底）；plane 預設以中心為原點，需上移半高才不會埋入方塊
-        spriteNode.position = SCNVector3(0, Float(Self.spriteSize / 2), 0)
-        spriteNode.renderingOrder = 100
-        rootNode.renderingOrder = 100
-        rootNode.addChildNode(spriteNode)
+        visualRoot.name = "mascotVisual"
+        rootNode.renderingOrder = 20
+        rootNode.addChildNode(visualRoot)
     }
 
-    func configure(mood: MascotMood, blocks: [VoxelCoord], walkingEnabled: Bool) {
+    func configure(
+        mood: MascotMood,
+        blocks: [VoxelCoord],
+        placements: [IslandDecorationPlacement],
+        walkingEnabled: Bool
+    ) {
         self.blocks = blocks
+        self.placements = placements
         self.isWalkingEnabled = walkingEnabled
-        updateTexture(mood: mood)
+        rebuildBody(mood: mood)
         syncPosition(animated: false)
-        startIdleAnimation()
+        startIdleAnimation(for: mood)
         restartWalkingLoop()
     }
 
     func updateMood(_ mood: MascotMood) {
-        updateTexture(mood: mood)
+        guard mood != currentMood else { return }
+        rebuildBody(mood: mood)
+        startIdleAnimation(for: mood)
     }
 
-    func updateBlocks(_ blocks: [VoxelCoord], animated: Bool) {
+    func updateBlocks(
+        _ blocks: [VoxelCoord],
+        placements: [IslandDecorationPlacement],
+        animated: Bool
+    ) {
         self.blocks = blocks
+        self.placements = placements
         syncPosition(animated: animated)
     }
 
@@ -72,66 +68,43 @@ final class MascotSceneNode {
         }
     }
 
+    /// 3D 角色隨島旋轉，不再抵消 yaw；保留 API 以相容控制器。
     func updateIslandYaw(_ yawRadians: Float) {
-        islandYawRadians = yawRadians
-        // 抵消 islandContainer 的 Y 旋轉，避免 billboard 與父節點旋轉疊加後側對相機而消失
-        rootNode.eulerAngles.y = -yawRadians
-        applyFacing()
+        _ = yawRadians
     }
 
     func cleanup() {
         walkingTask?.cancel()
         walkingTask = nil
-        spriteNode.removeAllActions()
+        visualRoot.removeAllActions()
+        visualRoot.childNodes.forEach { $0.removeFromParentNode() }
+        currentMood = nil
     }
 
-    // MARK: - Private
+    // MARK: - Body
 
-    private func updateTexture(mood: MascotMood) {
-        let image = UIImage(named: mood.assetName)
-        let plane = SCNPlane(width: Self.spriteSize, height: Self.spriteSize)
-        let material = SCNMaterial()
-        material.diffuse.contents = image
-        material.isDoubleSided = true
-        material.diffuse.magnificationFilter = .nearest
-        material.diffuse.minificationFilter = .nearest
-        // 避免旋轉島嶼時方塊從相機方向遮擋吉祥物
-        material.readsFromDepthBuffer = false
-        material.writesToDepthBuffer = false
-        plane.materials = [material]
-
-        spriteNode.geometry = plane
-        let billboard = SCNBillboardConstraint()
-        // 只繞 Y 軸朝向相機，保持直立，避免與 islandContainer 旋轉疊加後側面消失
-        billboard.freeAxes = .Y
-        spriteNode.constraints = [billboard]
+    private func rebuildBody(mood: MascotMood) {
+        let facingY = visualRoot.eulerAngles.y
+        visualRoot.childNodes.forEach { $0.removeFromParentNode() }
+        let body = MascotBodyFactory.makeBody(mood: mood)
+        visualRoot.addChildNode(body)
+        visualRoot.eulerAngles.y = facingY
+        currentMood = mood
         applyFacing()
     }
 
     private func applyFacing() {
-        guard let plane = spriteNode.geometry as? SCNPlane,
-              let material = plane.firstMaterial else { return }
-
-        let facesScreenRight = Self.screenSpaceFacesRight(
-            localDelta: lastMoveLocalDelta,
-            yawRadians: islandYawRadians
-        )
-        material.diffuse.contentsTransform = facesScreenRight
-            ? SCNMatrix4Identity
-            : Self.textureFlipTransform
+        let dx = lastMoveLocalDelta.x
+        let dz = lastMoveLocalDelta.z
+        guard abs(dx) > 0.001 || abs(dz) > 0.001 else { return }
+        // 身體面向 +Z；依島上移動方向轉向
+        visualRoot.eulerAngles.y = atan2(dx, dz)
     }
 
-    private static func screenSpaceFacesRight(localDelta: SCNVector3, yawRadians: Float) -> Bool {
-        let cosYaw = cos(yawRadians)
-        let sinYaw = sin(yawRadians)
-        let worldDx = localDelta.x * cosYaw + localDelta.z * sinYaw
-        let worldDz = -localDelta.x * sinYaw + localDelta.z * cosYaw
-        let screenDot = worldDx * cameraRightXZ.x + worldDz * cameraRightXZ.z
-        return screenDot <= 0
-    }
+    // MARK: - Position / walk
 
     private func syncPosition(animated: Bool) {
-        let walkable = IslandSceneLayout.surfaceBlocks(from: blocks)
+        let walkable = IslandSceneLayout.walkableBlocks(from: blocks, placements: placements)
         guard !walkable.isEmpty else { return }
 
         let block: VoxelCoord
@@ -154,12 +127,43 @@ final class MascotSceneNode {
         }
     }
 
-    private func startIdleAnimation() {
-        let up = SCNAction.moveBy(x: 0, y: 0.03, z: 0, duration: 0.8)
-        let down = SCNAction.moveBy(x: 0, y: -0.03, z: 0, duration: 0.8)
+    private func startIdleAnimation(for mood: MascotMood) {
+        visualRoot.removeAction(forKey: "idleBounce")
+        visualRoot.position = SCNVector3Zero
+
+        let amplitude: Float
+        let duration: Double
+        switch mood {
+        case .normal:
+            amplitude = 0.03
+            duration = 0.85
+        case .happy:
+            amplitude = 0.055
+            duration = 0.55
+        case .sad:
+            amplitude = 0.018
+            duration = 1.1
+        case .angry:
+            amplitude = 0.025
+            duration = 0.35
+        }
+
+        let up = SCNAction.moveBy(x: 0, y: CGFloat(amplitude), z: 0, duration: duration)
+        let down = SCNAction.moveBy(x: 0, y: CGFloat(-amplitude), z: 0, duration: duration)
         up.timingMode = .easeInEaseOut
         down.timingMode = .easeInEaseOut
-        spriteNode.runAction(.repeatForever(.sequence([up, down])), forKey: "idleBounce")
+
+        if mood == .angry {
+            let shakeL = SCNAction.moveBy(x: 0.02, y: 0, z: 0, duration: 0.07)
+            let shakeR = SCNAction.moveBy(x: -0.04, y: 0, z: 0, duration: 0.07)
+            let shakeReset = SCNAction.moveBy(x: 0.02, y: 0, z: 0, duration: 0.07)
+            visualRoot.runAction(
+                .repeatForever(.sequence([up, down, shakeL, shakeR, shakeReset])),
+                forKey: "idleBounce"
+            )
+        } else {
+            visualRoot.runAction(.repeatForever(.sequence([up, down])), forKey: "idleBounce")
+        }
     }
 
     private func restartWalkingLoop() {
@@ -178,7 +182,7 @@ final class MascotSceneNode {
     @MainActor
     private func walkToNextBlock() async {
         guard isWalkingEnabled else { return }
-        let walkable = IslandSceneLayout.surfaceBlocks(from: blocks)
+        let walkable = IslandSceneLayout.walkableBlocks(from: blocks, placements: placements)
         guard !walkable.isEmpty else { return }
 
         let fromBlock: VoxelCoord
