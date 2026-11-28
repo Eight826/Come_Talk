@@ -100,7 +100,8 @@ enum IslandSceneLayout {
     ) -> Float {
         let extent = xzExtent(for: blocks)
         let maxExtent = Float(max(extent.width, extent.depth, 3))
-        var scale = min(1.0, 6.0 / maxExtent)
+        // 目標可視寬度愈大，島嶼在畫面中愈大；小島允許略放大。
+        var scale = min(1.05, 6.2 / maxExtent)
         if includeApproachMargin {
             scale *= 0.75
         }
@@ -116,6 +117,15 @@ enum IslandSceneLayout {
 
     static func surfaceBlocks(from blocks: [VoxelCoord]) -> Set<VoxelCoord> {
         Set(blocks.filter { $0.y == 1 })
+    }
+
+    /// 表面格扣除裝飾佔用格（樹／長椅／路燈等不可走；path 可走）
+    static func walkableBlocks(
+        from blocks: [VoxelCoord],
+        placements: [IslandDecorationPlacement]
+    ) -> Set<VoxelCoord> {
+        surfaceBlocks(from: blocks)
+            .subtracting(IslandDecorLayout.blockedCoords(from: placements))
     }
 
     static func walkableNeighbors(of block: VoxelCoord, in walkable: Set<VoxelCoord>) -> [VoxelCoord] {

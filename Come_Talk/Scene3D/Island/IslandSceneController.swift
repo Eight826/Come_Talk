@@ -20,19 +20,27 @@ final class IslandSceneController {
     private let mascot = MascotSceneNode()
 
     private var lastBlocks: [VoxelCoord] = []
+    private var lastPlacements: [IslandDecorationPlacement] = []
+    private var lastPlacementCandidates: Set<VoxelCoord> = []
+    private var lastScenerySessionCount: Int = -1
     private var lastMergePhase: IslandMergePhase = .idle
     private var isPlayingMergeAnimation = false
     private var lastMascotMood: MascotMood?
     private var lastWalkingEnabled = true
     private var lastMascotBlocks: [VoxelCoord] = []
+    private var lastMascotPlacements: [IslandDecorationPlacement] = []
     private var yawRadians: Float = 0
     private var userZoomFactor: Float = 1.0
     private var lastAutoScale: Float = 1.0
     private var mergeExistingBlocks: [VoxelCoord] = []
+    private var pendingPlaceAnimationCoord: VoxelCoord?
     private(set) var isRotationEnabled = true
+    private var isAutoRotating = false
 
-    private static let minUserZoom: Float = 0.7
-    private static let maxUserZoom: Float = 1.3
+    private static let minUserZoom: Float = 0.65
+    private static let maxUserZoom: Float = 1.9
+    /// 自動旋轉一圈所需秒數（登入頁用）
+    private static let autoRotateDuration: TimeInterval = 120
 
     init() {
         setupScene()
@@ -43,10 +51,13 @@ final class IslandSceneController {
         mascotMood: MascotMood,
         blocks: [VoxelCoord],
         existingBlocks: [VoxelCoord],
+        scenerySessionCount: Int,
         mergePhase: IslandMergePhase,
         satelliteBlocks: [VoxelCoord],
         highlightBlocks: Set<VoxelCoord>,
-        isMergeAnimationActive: Bool
+        isMergeAnimationActive: Bool,
+        placements: [IslandDecorationPlacement],
+        placementCandidateBlocks: Set<VoxelCoord>
     ) {
         let scaleBlocks = scaleReferenceBlocks(
             displayBlocks: blocks,
@@ -62,12 +73,20 @@ final class IslandSceneController {
         updateIsland(
             blocks: blocks,
             existingBlocks: existingBlocks,
+            scenerySessionCount: scenerySessionCount,
             highlightBlocks: highlightBlocks,
-            mergePhase: mergePhase
+            mergePhase: mergePhase,
+            placements: placements,
+            placementCandidateBlocks: placementCandidateBlocks
         )
 
         if isHatched {
-            showMascot(mood: mascotMood, blocks: blocks, walkingEnabled: !isMergeAnimationActive)
+            showMascot(
+                mood: mascotMood,
+                blocks: blocks,
+                placements: placements,
+                walkingEnabled: !isMergeAnimationActive
+            )
             hideEgg()
         } else {
             showEgg()
@@ -77,10 +96,32 @@ final class IslandSceneController {
         handleMergeAnimation(
             phase: mergePhase,
             satelliteBlocks: satelliteBlocks,
-            existingBlocks: existingBlocks,
-            allBlocks: blocks,
-            highlightBlocks: highlightBlocks
+            existingBlocks: existingBlocks
         )
+    }
+
+    /// 從 SCNView 觸點解析頂層格子座標（方塊或裝飾節點）。
+    func hitCoord(at point: CGPoint, in view: SCNView) -> VoxelCoord? {
+        let hits = view.hitTest(point, options: [
+            .searchMode: NSNumber(value: SCNHitTestSearchMode.all.rawValue),
+            .boundingBoxOnly: false,
+        ])
+
+        for hit in hits {
+            var node: SCNNode? = hit.node
+            while let current = node {
+                if let name = current.name {
+                    if let coord = IslandVoxelNodeFactory.parseBlockKey(name) {
+                        return VoxelCoord(x: coord.x, y: 1, z: coord.z)
+                    }
+                    if let coord = parseDecorationKey(name) {
+                        return coord
+                    }
+                }
+                node = current.parent
+            }
+        }
+        return nil
     }
 
     func applyPinchDelta(_ delta: Float) {
@@ -99,7 +140,7 @@ final class IslandSceneController {
         camera.camera?.fieldOfView = 42
         camera.camera?.zNear = 0.1
         camera.camera?.zFar = 100
-        camera.position = SCNVector3(6, 7, 8)
+        camera.position = SCNVector3(6, 5.9, 8)
         camera.look(at: SCNVector3(0, 1.2, 0))
         camera.name = "mainCamera"
         scene.rootNode.addChildNode(camera)
@@ -108,21 +149,37 @@ final class IslandSceneController {
         let ambient = SCNNode()
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
-        ambient.light?.color = UIColor(white: 0.65, alpha: 1)
-        ambient.light?.intensity = 500
+        ambient.light?.color = UIColor(red: 0.92, green: 0.90, blue: 0.96, alpha: 1)
+        ambient.light?.intensity = 420
         scene.rootNode.addChildNode(ambient)
 
         let directional = SCNNode()
         directional.light = SCNLight()
         directional.light?.type = .directional
-        directional.light?.color = UIColor(white: 1.0, alpha: 1)
-        directional.light?.intensity = 900
-        directional.eulerAngles = SCNVector3(-Float.pi / 4, Float.pi / 5, 0)
+        directional.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.94, alpha: 1)
+        directional.light?.intensity = 980
+        directional.light?.castsShadow = false
+        // 左上 45° 主光源
+        directional.eulerAngles = SCNVector3(-Float.pi / 4, -Float.pi / 4, 0)
         scene.rootNode.addChildNode(directional)
+
+        let fill = SCNNode()
+        fill.light = SCNLight()
+        fill.light?.type = .directional
+        fill.light?.color = UIColor(red: 0.85, green: 0.88, blue: 0.98, alpha: 1)
+        fill.light?.intensity = 280
+        fill.eulerAngles = SCNVector3(-Float.pi / 6, Float.pi / 3, 0)
+        scene.rootNode.addChildNode(fill)
 
         islandContainer.name = "islandContainer"
         contentContainer.name = "contentContainer"
         islandContainer.addChildNode(contentContainer)
+
+        let islandShadow = IslandSceneArt.makeGroundShadowNode(radius: 2.8, opacity: 0.25)
+        islandShadow.position = SCNVector3(0.15, 0.04, 0.2)
+        islandShadow.name = "islandGroundShadow"
+        islandContainer.addChildNode(islandShadow)
+
         scene.rootNode.addChildNode(islandContainer)
 
         startFloatingAnimation()
@@ -168,55 +225,146 @@ final class IslandSceneController {
     private func updateIsland(
         blocks: [VoxelCoord],
         existingBlocks: [VoxelCoord],
+        scenerySessionCount: Int,
         highlightBlocks: Set<VoxelCoord>,
-        mergePhase: IslandMergePhase
+        mergePhase: IslandMergePhase,
+        placements: [IslandDecorationPlacement],
+        placementCandidateBlocks: Set<VoxelCoord>
     ) {
         if mergePhase == .satelliteApproach {
-            guard blocks != lastBlocks || islandNode == nil else { return }
+            guard blocks != lastBlocks
+                || scenerySessionCount != lastScenerySessionCount
+                || placements != lastPlacements
+                || islandNode == nil else {
+                return
+            }
             lastBlocks = blocks
-            rebuildIsland(blocks: blocks, highlightBlocks: [])
+            lastScenerySessionCount = scenerySessionCount
+            lastPlacements = placements
+            lastPlacementCandidates = []
+            rebuildIsland(
+                blocks: blocks,
+                placements: placements,
+                mergeHighlightBlocks: [],
+                placementCandidateBlocks: []
+            )
             return
         }
 
         if mergePhase == .merging {
-            guard blocks != lastBlocks || islandNode == nil else { return }
+            guard blocks != lastBlocks
+                || scenerySessionCount != lastScenerySessionCount
+                || placements != lastPlacements
+                || islandNode == nil else {
+                return
+            }
             lastBlocks = blocks
+            lastScenerySessionCount = scenerySessionCount
+            lastPlacements = placements
+            lastPlacementCandidates = []
             animateBlocksMerge(
                 allBlocks: blocks,
                 existingBlocks: mergeExistingBlocks.isEmpty ? existingBlocks : mergeExistingBlocks,
+                placements: placements,
                 highlightBlocks: highlightBlocks
             )
             return
         }
 
-        guard blocks != lastBlocks || islandNode == nil else {
-            refreshHighlights(highlightBlocks: highlightBlocks, blocks: blocks)
-            return
+        let layoutChanged =
+            blocks != lastBlocks
+            || scenerySessionCount != lastScenerySessionCount
+            || placements != lastPlacements
+            || islandNode == nil
+        let candidatesChanged = placementCandidateBlocks != lastPlacementCandidates
+
+        guard layoutChanged || candidatesChanged else { return }
+
+        if layoutChanged {
+            let animateCoord: VoxelCoord?
+            if let pending = pendingPlaceAnimationCoord {
+                animateCoord = pending
+                pendingPlaceAnimationCoord = nil
+            } else if placements.count == lastPlacements.count + 1 {
+                let previous = Set(lastPlacements)
+                animateCoord = placements.first(where: { !previous.contains($0) })?.coord
+            } else {
+                animateCoord = nil
+            }
+            lastBlocks = blocks
+            lastScenerySessionCount = scenerySessionCount
+            lastPlacements = placements
+            lastPlacementCandidates = placementCandidateBlocks
+            rebuildIsland(
+                blocks: blocks,
+                placements: placements,
+                mergeHighlightBlocks: highlightBlocks,
+                placementCandidateBlocks: placementCandidateBlocks,
+                animatePlacementCoord: animateCoord
+            )
+        } else {
+            lastPlacementCandidates = placementCandidateBlocks
+            refreshHighlights(
+                mergeHighlightBlocks: highlightBlocks,
+                placementCandidateBlocks: placementCandidateBlocks,
+                blocks: blocks,
+                placements: placements
+            )
         }
-        lastBlocks = blocks
-        rebuildIsland(blocks: blocks, highlightBlocks: highlightBlocks)
     }
 
-    private func rebuildIsland(blocks: [VoxelCoord], highlightBlocks: Set<VoxelCoord>) {
+    private func rebuildIsland(
+        blocks: [VoxelCoord],
+        placements: [IslandDecorationPlacement],
+        mergeHighlightBlocks: Set<VoxelCoord>,
+        placementCandidateBlocks: Set<VoxelCoord>,
+        animatePlacementCoord: VoxelCoord? = nil
+    ) {
         islandNode?.removeFromParentNode()
         let newIsland = IslandVoxelNodeFactory.makeIslandNode(
             blocks: blocks,
-            highlightedBlocks: highlightBlocks
+            placements: placements,
+            mergeHighlightBlocks: mergeHighlightBlocks,
+            placementCandidateBlocks: placementCandidateBlocks,
+            animatePlacementCoord: animatePlacementCoord
         )
         islandNode = newIsland
         newIsland.position = SCNVector3Zero
         contentContainer.addChildNode(newIsland)
     }
 
-    private func refreshHighlights(highlightBlocks: Set<VoxelCoord>, blocks: [VoxelCoord]) {
+    private func refreshHighlights(
+        mergeHighlightBlocks: Set<VoxelCoord>,
+        placementCandidateBlocks: Set<VoxelCoord>,
+        blocks: [VoxelCoord],
+        placements: [IslandDecorationPlacement]
+    ) {
         guard let islandNode else { return }
         for block in blocks {
             guard let node = islandNode.childNode(
                 withName: IslandVoxelNodeFactory.blockKey(block),
                 recursively: false
             ) else { continue }
-            IslandVoxelNodeFactory.setHighlighted(highlightBlocks.contains(block), on: node)
+            let surface = IslandDecorLayout.surfaceType(for: block, placements: placements)
+            let highlight: IslandBlockHighlight
+            if mergeHighlightBlocks.contains(block) {
+                highlight = .merge
+            } else if placementCandidateBlocks.contains(block) {
+                highlight = .placementCandidate
+            } else {
+                highlight = .none
+            }
+            IslandVoxelNodeFactory.setHighlight(highlight, on: node, surface: surface)
         }
+    }
+
+    private func parseDecorationKey(_ name: String) -> VoxelCoord? {
+        let parts = name.split(separator: "_")
+        guard parts.count == 4, parts[0] == "decor",
+              let x = Int(parts[1]), let y = Int(parts[2]), let z = Int(parts[3]) else {
+            return nil
+        }
+        return VoxelCoord(x: x, y: y, z: z)
     }
 
     // MARK: - Egg & Mascot
@@ -224,7 +372,12 @@ final class IslandSceneController {
     private func showEgg() {
         guard eggNode == nil else { return }
         let egg = EggSceneNode.makeNode()
-        egg.position = SCNVector3(0, 2.2, 0)
+        // 腳底對齊島面頂部，再略微上浮
+        egg.position = SCNVector3(
+            0,
+            EggSceneNode.islandSurfaceY + EggSceneNode.hoverOffset,
+            0
+        )
         eggNode = egg
         contentContainer.addChildNode(egg)
     }
@@ -234,14 +387,25 @@ final class IslandSceneController {
         eggNode = nil
     }
 
-    private func showMascot(mood: MascotMood, blocks: [VoxelCoord], walkingEnabled: Bool) {
+    private func showMascot(
+        mood: MascotMood,
+        blocks: [VoxelCoord],
+        placements: [IslandDecorationPlacement],
+        walkingEnabled: Bool
+    ) {
         if mascot.rootNode.parent == nil {
             contentContainer.addChildNode(mascot.rootNode)
-            mascot.configure(mood: mood, blocks: blocks, walkingEnabled: walkingEnabled)
+            mascot.configure(
+                mood: mood,
+                blocks: blocks,
+                placements: placements,
+                walkingEnabled: walkingEnabled
+            )
             mascot.updateIslandYaw(yawRadians)
             lastMascotMood = mood
             lastWalkingEnabled = walkingEnabled
             lastMascotBlocks = blocks
+            lastMascotPlacements = placements
             return
         }
 
@@ -253,9 +417,10 @@ final class IslandSceneController {
             mascot.setWalkingEnabled(walkingEnabled)
             lastWalkingEnabled = walkingEnabled
         }
-        if blocks != lastMascotBlocks {
-            mascot.updateBlocks(blocks, animated: false)
+        if blocks != lastMascotBlocks || placements != lastMascotPlacements {
+            mascot.updateBlocks(blocks, placements: placements, animated: false)
             lastMascotBlocks = blocks
+            lastMascotPlacements = placements
         }
     }
 
@@ -264,6 +429,7 @@ final class IslandSceneController {
         mascot.rootNode.removeFromParentNode()
         lastMascotMood = nil
         lastMascotBlocks = []
+        lastMascotPlacements = []
     }
 
     func updateMascotMood(_ mood: MascotMood) {
@@ -275,6 +441,7 @@ final class IslandSceneController {
     func applyYawRotation(deltaRadians: Float) {
         guard isRotationEnabled else { return }
         yawRadians += deltaRadians
+        islandContainer.eulerAngles.x = 0
         islandContainer.eulerAngles.y = yawRadians
         mascot.updateIslandYaw(yawRadians)
     }
@@ -283,14 +450,22 @@ final class IslandSceneController {
         isRotationEnabled = enabled
     }
 
+    func setAutoRotationEnabled(_ enabled: Bool) {
+        guard isAutoRotating != enabled else { return }
+        isAutoRotating = enabled
+        contentContainer.removeAction(forKey: "autoYaw")
+        guard enabled else { return }
+
+        let spin = SCNAction.rotateBy(x: 0, y: .pi * 2, z: 0, duration: Self.autoRotateDuration)
+        contentContainer.runAction(.repeatForever(spin), forKey: "autoYaw")
+    }
+
     // MARK: - Merge Animation
 
     private func handleMergeAnimation(
         phase: IslandMergePhase,
         satelliteBlocks: [VoxelCoord],
-        existingBlocks: [VoxelCoord],
-        allBlocks: [VoxelCoord],
-        highlightBlocks: Set<VoxelCoord>
+        existingBlocks: [VoxelCoord]
     ) {
         guard phase != lastMergePhase else { return }
         lastMergePhase = phase
@@ -378,6 +553,7 @@ final class IslandSceneController {
     private func animateBlocksMerge(
         allBlocks: [VoxelCoord],
         existingBlocks: [VoxelCoord],
+        placements: [IslandDecorationPlacement],
         highlightBlocks: Set<VoxelCoord>
     ) {
         let oldCenter = IslandSceneLayout.boundingCenter(for: existingBlocks)
@@ -389,7 +565,9 @@ final class IslandSceneController {
         islandNode?.removeFromParentNode()
         let mergedIsland = IslandVoxelNodeFactory.makeIslandNode(
             blocks: allBlocks,
-            highlightedBlocks: highlightBlocks
+            placements: placements,
+            mergeHighlightBlocks: highlightBlocks,
+            placementCandidateBlocks: []
         )
         mergedIsland.position = holdOffset
         islandNode = mergedIsland
@@ -404,7 +582,8 @@ final class IslandSceneController {
             let fadeHighlight = SCNAction.customAction(duration: 0.6) { node, elapsed in
                 let progress = min(elapsed / 0.6, 1.0)
                 if progress >= 1.0 {
-                    IslandVoxelNodeFactory.setHighlighted(false, on: node)
+                    // 擴張新地為草地
+                    IslandVoxelNodeFactory.setHighlight(.none, on: node, surface: .grass)
                 }
             }
             node.runAction(fadeHighlight)
@@ -414,7 +593,9 @@ final class IslandSceneController {
         recenter.timingMode = SCNActionTimingMode.easeInEaseOut
         mergedIsland.runAction(recenter)
 
-        mascot.updateBlocks(allBlocks, animated: true)
+        mascot.updateBlocks(allBlocks, placements: placements, animated: true)
+        lastMascotBlocks = allBlocks
+        lastMascotPlacements = placements
     }
 
     private func removeSatellite() {

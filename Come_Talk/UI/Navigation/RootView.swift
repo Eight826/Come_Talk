@@ -8,6 +8,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(SessionManager.self) private var session
     @Environment(IslandGrowthCoordinator.self) private var islandGrowth
+    @Environment(IslandDecorationPlacementStore.self) private var decorationStore
 
     @State private var viewModel = RootViewModel()
 
@@ -38,6 +39,7 @@ struct RootView: View {
         .task(id: session.userId) {
             await refreshProfileGate()
             await islandGrowth.loadFromHistory(userId: session.userId)
+            decorationStore.load(userId: session.userId)
         }
     }
 
@@ -53,4 +55,5 @@ struct RootView: View {
     RootView()
         .environment(SessionManager())
         .environment(IslandGrowthCoordinator())
+        .environment(IslandDecorationPlacementStore())
 }

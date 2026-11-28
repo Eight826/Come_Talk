@@ -7,6 +7,6 @@
 
 import Foundation
 
-struct VoxelCoord: Hashable, Equatable {
+struct VoxelCoord: Hashable, Equatable, Codable {
     let x, y, z: Int
 }

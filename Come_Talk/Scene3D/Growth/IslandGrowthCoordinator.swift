@@ -45,6 +45,19 @@ final class IslandGrowthCoordinator {
         return displayBlocks
     }
 
+    /// 目前畫面上島嶼佈景應對應的統整次數（approach 時仍用舊次數）
+    var scenerySessionCount: Int {
+        guard let pending = pendingMerge else { return committedSessionCount }
+        switch mergePhase {
+        case .satelliteApproach:
+            return pending.previousSessionCount
+        case .merging, .complete:
+            return pending.newSessionCount
+        case .idle:
+            return committedSessionCount
+        }
+    }
+
     func loadFromHistory(userId: String?) async {
         guard let userId else {
             reset()

@@ -17,98 +17,94 @@ struct HomeEnvironment {
 
     /// 主背景漸層（左上 → 右下），會隨天氣與時段平滑切換
     var backgroundGradient: LinearGradient {
-        let colors = gradientColors
-        return LinearGradient(
-            colors: colors,
+        LinearGradient(
+            colors: gradientColors,
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
     }
 
-    /// 未孵化時的夢幻漸層（參考網頁版 dreamy-gradient）
+    /// 未孵化時的夢幻漸層 — 偏暖粉紫→淡橘
     var dreamyGradient: LinearGradient {
         LinearGradient(
             colors: [
-                Color(hex: 0xFCE7F3), // 淡粉
-                Color(hex: 0xE0F2FE), // 天藍
-                Color(hex: 0xF3E8FF)  // 淡紫
+                Color(hex: 0xF8E8F0),
+                Color(hex: 0xFFE8D6),
+                Color(hex: 0xEDE4F8)
             ],
             startPoint: UnitPoint(x: 0, y: 0),
             endPoint: UnitPoint(x: 1, y: 1)
         )
     }
 
-    /// 環境光暈球體顏色（裝飾用）
+    /// 環境光暈球體顏色（裝飾用，低飽和）
     var ambientOrbColors: (primary: Color, secondary: Color) {
         if timeOfDay == .night {
             return (
-                Color(hex: 0x6448B2).opacity(0.25),
-                Color(hex: 0x005DA7).opacity(0.2)
+                Color(hex: 0x6A52A8).opacity(0.18),
+                Color(hex: 0x3D6898).opacity(0.14)
             )
         }
         switch weather {
         case .sunny:
             return (
-                Color(hex: 0xBAA3FF).opacity(0.2),
-                Color(hex: 0xB7D3FF).opacity(0.2)
+                Color(hex: 0xC4B0E8).opacity(0.14),
+                Color(hex: 0xFFD4B8).opacity(0.16)
             )
         case .rainy:
             return (
-                Color(hex: 0x9FC6FF).opacity(0.15),
-                Color(hex: 0x747779).opacity(0.2)
+                Color(hex: 0x98B8D8).opacity(0.12),
+                Color(hex: 0x8A9098).opacity(0.14)
             )
         case .cloudy:
             return (
-                Color(hex: 0xD9DDE0).opacity(0.3),
-                Color(hex: 0xB7D3FF).opacity(0.15)
+                Color(hex: 0xD0D4D8).opacity(0.22),
+                Color(hex: 0xC8D8E8).opacity(0.12)
             )
         }
     }
 
     // MARK: - Private
 
+    /// 整體降低飽和度並加入暖色過渡
     private var gradientColors: [Color] {
         switch (timeOfDay, weather) {
-        // 黑夜：深藍星空色調
         case (.night, .sunny):
             return [
-                Color(hex: 0x0B0F10),
-                Color(hex: 0x1D0054),
-                Color(hex: 0x003563)
+                Color(hex: 0x0E1218),
+                Color(hex: 0x221848),
+                Color(hex: 0x1A3A58)
             ]
         case (.night, .rainy):
             return [
-                Color(hex: 0x0B0F10),
-                Color(hex: 0x1A1F2E),
-                Color(hex: 0x2C3E50)
+                Color(hex: 0x0E1218),
+                Color(hex: 0x1C2230),
+                Color(hex: 0x283848)
             ]
         case (.night, .cloudy):
             return [
-                Color(hex: 0x0B0F10),
-                Color(hex: 0x2C2F31),
-                Color(hex: 0x381485).opacity(0.6)
+                Color(hex: 0x0E1218),
+                Color(hex: 0x2A2E32),
+                Color(hex: 0x3A2870).opacity(0.55)
             ]
 
-        // 白天晴天：天藍色調
         case (.day, .sunny):
             return [
-                Color(hex: 0xE0F2FE),
-                Color(hex: 0xB7D3FF),
-                Color(hex: 0xFCE7F3)
+                Color(hex: 0xE4F0FA),
+                Color(hex: 0xE8DCF8),
+                Color(hex: 0xFFE6CC)
             ]
-        // 白天雨天：灰藍色調
         case (.day, .rainy):
             return [
-                Color(hex: 0xDFE3E6),
-                Color(hex: 0x9FC6FF),
-                Color(hex: 0xE5E9EB)
+                Color(hex: 0xE2E6EA),
+                Color(hex: 0xC8D8EA),
+                Color(hex: 0xE8EAEC)
             ]
-        // 白天陰天：柔和灰紫
         case (.day, .cloudy):
             return [
-                Color(hex: 0xEEF1F3),
-                Color(hex: 0xD9DDE0),
-                Color(hex: 0xF3E8FF)
+                Color(hex: 0xECEEF0),
+                Color(hex: 0xD8DCE0),
+                Color(hex: 0xEDE6F6)
             ]
         }
     }
