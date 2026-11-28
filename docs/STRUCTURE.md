@@ -42,12 +42,14 @@ flowchart TB
 
 ```
 Come_Talk/                          ← Xcode / Git 專案根
+├── README.md                       ← 環境版本、建置、部署、測試入口
 ├── Come_Talk.xcodeproj/
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── STRUCTURE.md                ← 本文件
 │   ├── FIREBASE_AUTH_FIRESTORE_SETUP.md
-│   └── FIREBASE_AI_SETUP.md
+│   ├── FIREBASE_AI_SETUP.md
+│   └── api_doc.md                  ← API 文件（BaaS 資料操作、權限、錯誤碼、REST 範例）
 ├── firebase/                       ← 後端（BaaS）設定與腳本，不納入 Xcode target
 │   ├── firebase.json / .firebaserc
 │   ├── firestore.rules             ← Security Rules（本人／管理員 claim／欄位驗證）
