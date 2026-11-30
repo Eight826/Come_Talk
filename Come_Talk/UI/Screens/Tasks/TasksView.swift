@@ -16,7 +16,8 @@ struct TasksView: View {
     @Environment(SessionManager.self) private var session
     @Environment(IslandGrowthCoordinator.self) private var islandGrowth
 
-    @State private var viewModel = TasksViewModel()
+    /// 由 MainTabView 共用，首頁的「今日小目標」也讀同一份資料，不重複監聽
+    let viewModel: TasksViewModel
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -25,7 +26,12 @@ struct TasksView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: AppSpacing.xxl) {
                     header
+                    if !viewModel.isLoading && viewModel.dailyCompletion.total > 0 {
+                        summaryCard
+                            .tutorialTarget(.tasksSummary)
+                    }
                     checkinCard
+                        .tutorialTarget(.tasksCheckin)
 
                     if viewModel.isLoading {
                         ProgressView()
@@ -47,24 +53,12 @@ struct TasksView: View {
 
             toast
         }
-        .onAppear {
-            if let userId = session.userId {
-                viewModel.start(userId: userId)
-            }
-        }
         .onChange(of: isActive) { _, active in
             // 跨日後回到任務頁時改聽新一天的進度（同一天不會重新連線）
             if active, let userId = session.userId {
                 viewModel.start(userId: userId)
             }
         }
-        .onChange(of: session.userId) { _, newValue in
-            viewModel.stop()
-            if let newValue {
-                viewModel.start(userId: newValue)
-            }
-        }
-        .onDisappear { viewModel.stop() }
         .animation(AppMotion.standard, value: viewModel.toastMessage)
         .alert(
             "發生錯誤",
@@ -91,6 +85,41 @@ struct TasksView: View {
                 .font(AppFont.subheadline)
                 .foregroundStyle(AppTheme.secondaryLabel)
         }
+    }
+
+    // MARK: - 今日進度
+
+    private var summaryCard: some View {
+        let completion = viewModel.dailyCompletion
+        let claimable = viewModel.claimableXP
+        return HStack(spacing: AppSpacing.l) {
+            ProgressRing(
+                progress: Double(completion.done) / Double(max(completion.total, 1)),
+                lineWidth: 7,
+                label: "\(completion.done)/\(completion.total)"
+            )
+            .frame(width: 60, height: 60)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(completion.done == completion.total ? "今天的任務都完成了" : "今天完成 \(completion.done) 個任務")
+                    .font(AppFont.headline)
+                    .foregroundStyle(AppTheme.label)
+                Group {
+                    if claimable > 0 {
+                        Text("還有 ") + Text("+\(claimable) XP").bold().foregroundColor(AppTheme.accent) + Text(" 可以領取")
+                    } else {
+                        Text("每完成一個就離升級更近一點")
+                    }
+                }
+                .font(AppFont.footnote)
+                .foregroundStyle(AppTheme.secondaryLabel)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, AppSpacing.l)
+        .glassSurface(cornerRadius: AppRadius.card)
+        .accessibilityElement(children: .combine)
     }
 
     private var emptyState: some View {
@@ -180,6 +209,7 @@ struct TasksView: View {
                     }
                 }
                 .glassSurface(cornerRadius: AppRadius.card)
+                .tutorialTarget(type == .daily ? .tasksDaily : .tasksMilestone)
             }
         }
     }
@@ -288,7 +318,7 @@ struct TasksView: View {
 }
 
 #Preview {
-    TasksView()
+    TasksView(viewModel: TasksViewModel())
         .environment(SessionManager())
         .environment(IslandGrowthCoordinator())
 }

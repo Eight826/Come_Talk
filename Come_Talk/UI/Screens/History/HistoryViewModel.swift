@@ -20,6 +20,17 @@ final class HistoryViewModel {
 
     static let pageSize = 20
 
+    /// 近 7 天每天的心情（由舊到新，最後一天是今天）
+    struct DayMood: Identifiable {
+        let date: Date
+        /// 當天最後一次統整的心情；沒有統整則為 nil
+        let mood: MascotMood?
+        let hasSession: Bool
+        var id: Date { date }
+    }
+
+    private(set) var weekMoods: [DayMood] = []
+
     private let chatHistoryRepository = ChatHistoryRepository()
     /// Repository 自訂游標（內含 DocumentSnapshot），ViewModel 不需 import Firestore
     private var nextCursor: ChatHistoryCursor?
@@ -59,6 +70,22 @@ final class HistoryViewModel {
     }
 
     /// 最後一列出現時呼叫：以 start(afterDocument:) 載入下一頁。
+    /// 讀近 7 天的統整，用來畫心情週曆（不受心情篩選影響）
+    func loadWeek(userId: String) async {
+        guard FirebaseBootstrap.isConfigured else { return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        guard let start = calendar.date(byAdding: .day, value: -6, to: today) else { return }
+        let sessions = (try? await chatHistoryRepository.loadSessions(userId: userId, since: start)) ?? []
+        weekMoods = (0..<7).compactMap { offset in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }
+            let sameDay = sessions
+                .filter { calendar.isDate($0.savedAt, inSameDayAs: day) }
+                .sorted { $0.savedAt > $1.savedAt }
+            return DayMood(date: day, mood: sameDay.first?.mood, hasSession: !sameDay.isEmpty)
+        }
+    }
+
     func loadNextPageIfNeeded(userId: String, currentSession: ChatHistorySession) async {
         guard currentSession.id == sessions.last?.id,
               hasMore, !isLoading, !isLoadingMore,

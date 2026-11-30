@@ -9,6 +9,8 @@ import SwiftUI
 
 struct ProfileView: View {
     var isActive: Bool = true
+    /// 「重新觀看教學」
+    var onReplayTutorial: () -> Void = {}
 
     @Environment(SessionManager.self) private var session
     @Environment(AppearanceManager.self) private var appearance
@@ -16,10 +18,10 @@ struct ProfileView: View {
     @State private var viewModel = ProfileViewModel()
     @State private var showHelpResources = false
     @State private var confirmSignOut = false
+    @State private var showEditProfile = false
+    @State private var showAbout = false
 
     var body: some View {
-        @Bindable var appearance = appearance
-
         ZStack {
             AmbientOrbBackground(isActive: isActive)
 
@@ -31,6 +33,7 @@ struct ProfileView: View {
                         .accessibilityAddTraits(.isHeader)
 
                     identityCard
+                        .tutorialTarget(.profileIdentity)
 
                     if viewModel.isLoading {
                         ProgressView()
@@ -38,8 +41,6 @@ struct ProfileView: View {
                             .frame(maxWidth: .infinity)
                     } else {
                         group(title: "個人資料") {
-                            row(title: "暱稱", value: viewModel.displayNameText)
-                            divider
                             row(title: "年紀", value: viewModel.ageText)
                             divider
                             row(title: "性別", value: viewModel.genderText)
@@ -48,39 +49,19 @@ struct ProfileView: View {
                         }
                     }
 
-                    group(title: "外觀") {
-                        Picker("外觀", selection: $appearance.mode) {
-                            ForEach(AppAppearanceMode.allCases) { option in
-                                Text(option.label).tag(option)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(AppSpacing.m)
-                    }
+                    appearanceGroup
 
                     group(title: "支援") {
-                        Button {
+                        linkRow(title: "求助資源", systemImage: "lifepreserver.fill", tint: AppTheme.secondary) {
                             showHelpResources = true
-                        } label: {
-                            HStack(spacing: AppSpacing.m) {
-                                Image(systemName: "lifepreserver.fill")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 30, height: 30)
-                                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(AppTheme.secondary))
-                                Text("求助資源")
-                                    .font(AppFont.body)
-                                    .foregroundStyle(AppTheme.label)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(AppTheme.secondaryLabel.opacity(0.6))
-                            }
-                            .padding(.horizontal, AppSpacing.l)
-                            .frame(minHeight: 52)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(PressableButtonStyle(scale: 0.98))
+                        divider
+                        linkRow(title: "重新觀看教學", systemImage: "sparkles", tint: AppTheme.tertiary, action: onReplayTutorial)
+                            .tutorialTarget(.profileReplay)
+                        divider
+                        linkRow(title: "關於 Come Talk", systemImage: "info", tint: AppTheme.secondaryLabel) {
+                            showAbout = true
+                        }
                     }
 
                     VStack(spacing: AppSpacing.s) {
@@ -118,6 +99,23 @@ struct ProfileView: View {
         .task {
             await viewModel.loadProfile(userId: session.userId, currentUser: session.currentUser)
         }
+        .sheet(isPresented: $showEditProfile) {
+            if let userId = session.userId {
+                ProfileCompletionView(
+                    userId: userId,
+                    isEditing: true,
+                    onCancel: { showEditProfile = false },
+                    onCompleted: {
+                        showEditProfile = false
+                        Task { await viewModel.loadProfile(userId: session.userId, currentUser: session.currentUser) }
+                    }
+                )
+                .interactiveDismissDisabled()
+            }
+        }
+        .sheet(isPresented: $showAbout) {
+            AboutSheet()
+        }
         .sheet(isPresented: $showHelpResources) {
             ChatHelpResourcesSheet(onClose: { showHelpResources = false })
         }
@@ -125,6 +123,22 @@ struct ProfileView: View {
             Button("登出", role: .destructive) { viewModel.signOut() }
             Button("取消", role: .cancel) {}
         }
+    }
+
+    // MARK: - 外觀
+
+    private var appearanceGroup: some View {
+        @Bindable var appearance = appearance
+        return group(title: "外觀") {
+            Picker("外觀", selection: $appearance.mode) {
+                ForEach(AppAppearanceMode.allCases) { option in
+                    Text(option.label).tag(option)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(AppSpacing.m)
+        }
+        .tutorialTarget(.profileAppearance)
     }
 
     // MARK: - 頭像卡
@@ -147,11 +161,19 @@ struct ProfileView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
+            Button("編輯") { showEditProfile = true }
+                .font(AppFont.footnote.weight(.semibold))
+                .foregroundStyle(AppTheme.accent)
+                .padding(.horizontal, AppSpacing.m)
+                .frame(minHeight: 32)
+                .background(Capsule().fill(AppTheme.primary.opacity(0.1)))
+                .frame(minHeight: AppSpacing.minTouch)
+                .accessibilityLabel("編輯個人資料")
         }
         .padding(AppSpacing.l)
         .glassSurface(cornerRadius: AppRadius.card)
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: - 分組列表
@@ -162,6 +184,29 @@ struct ProfileView: View {
             VStack(spacing: 0, content: content)
                 .glassSurface(cornerRadius: AppRadius.card)
         }
+    }
+
+    private func linkRow(title: String, systemImage: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: AppSpacing.m) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint))
+                Text(title)
+                    .font(AppFont.body)
+                    .foregroundStyle(AppTheme.label)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AppTheme.secondaryLabel.opacity(0.6))
+            }
+            .padding(.horizontal, AppSpacing.l)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableButtonStyle(scale: 0.98))
     }
 
     private var divider: some View {
@@ -201,6 +246,46 @@ struct ProfileView: View {
         .padding(.horizontal, AppSpacing.l)
         .padding(.vertical, 14)
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - 關於
+
+private struct AboutSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = info?["CFBundleVersion"] as? String ?? "1"
+        return "版本 \(short)（\(build)）"
+    }
+
+    var body: some View {
+        ZStack {
+            AmbientOrbBackground(palette: .automatic)
+            VStack(spacing: AppSpacing.l) {
+                BreathingOrb(diameter: 88)
+                    .frame(height: 130)
+                ComeTalkBrandTitle(size: 34)
+                Text(version)
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppTheme.secondaryLabel)
+                Text("把心事放在小島上，慢慢說。\n\(AppTheme.assistantName) 是陪伴你的聊天夥伴，不能取代專業的心理諮商或醫療；需要幫助時，請使用「求助資源」。")
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppTheme.secondaryLabel)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, AppSpacing.xl)
+                Spacer()
+                PrimaryCapsuleButton(title: "完成") { dismiss() }
+                    .padding(.horizontal, AppSpacing.page)
+            }
+            .padding(.top, AppSpacing.xxl)
+            .padding(.bottom, AppSpacing.l)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(AppRadius.sheet)
     }
 }
 

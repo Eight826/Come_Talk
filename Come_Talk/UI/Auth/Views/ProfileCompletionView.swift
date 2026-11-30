@@ -9,6 +9,9 @@ import SwiftUI
 
 struct ProfileCompletionView: View {
     let userId: String
+    /// 從個人頁「編輯」開啟：可隨時關閉，最後一步顯示「儲存」
+    var isEditing = false
+    var onCancel: () -> Void = {}
     var onCompleted: () -> Void
 
     @State private var viewModel: ProfileCompletionViewModel
@@ -16,8 +19,10 @@ struct ProfileCompletionView: View {
 
     private enum FocusField { case name, reasonOther }
 
-    init(userId: String, onCompleted: @escaping () -> Void) {
+    init(userId: String, isEditing: Bool = false, onCancel: @escaping () -> Void = {}, onCompleted: @escaping () -> Void) {
         self.userId = userId
+        self.isEditing = isEditing
+        self.onCancel = onCancel
         self.onCompleted = onCompleted
         _viewModel = State(initialValue: ProfileCompletionViewModel(userId: userId))
     }
@@ -55,7 +60,7 @@ struct ProfileCompletionView: View {
                 VStack(spacing: AppSpacing.m) {
                     AuthMessageView(errorMessage: viewModel.errorMessage, infoMessage: nil)
                     PrimaryCapsuleButton(
-                        title: viewModel.isLastStep ? "開始使用" : "繼續",
+                        title: viewModel.isLastStep ? (isEditing ? "儲存" : "開始使用") : "繼續",
                         isLoading: viewModel.isLoading,
                         isEnabled: viewModel.canAdvance,
                         action: advance
@@ -71,7 +76,7 @@ struct ProfileCompletionView: View {
         .animation(AppMotion.standard, value: viewModel.errorMessage)
         .task {
             await viewModel.prefillFromExistingProfile()
-            if viewModel.step == .name { focus = .name }
+            if viewModel.step == .name && !isEditing { focus = .name }
         }
     }
 
@@ -99,6 +104,13 @@ struct ProfileCompletionView: View {
                 .foregroundStyle(AppTheme.secondaryLabel)
                 .frame(width: 32, alignment: .trailing)
                 .accessibilityLabel("第 \(viewModel.step.rawValue + 1) 步，共 \(stepCount) 步")
+
+            if isEditing {
+                Button("取消", action: onCancel)
+                    .font(AppFont.body)
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(minHeight: AppSpacing.minTouch)
+            }
         }
     }
 

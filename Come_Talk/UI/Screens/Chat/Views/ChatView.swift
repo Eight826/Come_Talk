@@ -38,14 +38,21 @@ struct ChatView: View {
                     onDismiss: dismissChat
                 )
 
-                ChatMessageListView(
-                    messages: viewModel.messages,
-                    dateSectionTitle: viewModel.dateSectionTitle,
-                    showTypingIndicator: viewModel.isLoading || viewModel.isLoadingHistory,
-                    userPhotoURL: viewModel.userPhotoURL,
-                    onQuickReply: { viewModel.sendQuickReply($0) }
-                )
+                if viewModel.messages.isEmpty && !viewModel.isLoadingHistory && !viewModel.isLoading {
+                    ChatWelcomeView(onPickStarter: { viewModel.sendMessage($0) })
+                        .transition(.opacity)
+                } else {
+                    ChatMessageListView(
+                        messages: viewModel.messages,
+                        dateSectionTitle: viewModel.dateSectionTitle,
+                        showTypingIndicator: viewModel.isLoading || viewModel.isLoadingHistory,
+                        userPhotoURL: viewModel.userPhotoURL,
+                        onQuickReply: { viewModel.sendQuickReply($0) }
+                    )
+                    .transition(.opacity)
+                }
             }
+            .animation(AppMotion.standard, value: viewModel.messages.isEmpty)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: AppSpacing.s) {
                     if let errorMessage = viewModel.errorMessage {
@@ -59,6 +66,7 @@ struct ChatView: View {
                         onSendTapped: sendMessage
                     )
                     .disabled(viewModel.isLoadingHistory || viewModel.isSummarizing)
+                    .tutorialTarget(.chatInput)
                 }
                 .padding(.horizontal, AppSpacing.l)
                 .padding(.bottom, AppSpacing.s)

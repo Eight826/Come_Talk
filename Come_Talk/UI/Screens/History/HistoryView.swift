@@ -24,7 +24,12 @@ struct HistoryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: AppSpacing.l) {
                     header
+                    if !viewModel.weekMoods.isEmpty {
+                        weekStrip
+                            .tutorialTarget(.historyWeek)
+                    }
                     moodFilterBar
+                        .tutorialTarget(.historyFilter)
 
                     if viewModel.isLoading && viewModel.sessions.isEmpty {
                         ProgressView()
@@ -105,7 +110,9 @@ struct HistoryView: View {
 
     private func reload() async {
         guard let userId = session.userId else { return }
-        await viewModel.loadHistory(userId: userId)
+        async let week: Void = viewModel.loadWeek(userId: userId)
+        async let list: Void = viewModel.loadHistory(userId: userId)
+        _ = await (week, list)
     }
 
     // MARK: - 標題與篩選
@@ -120,6 +127,56 @@ struct HistoryView: View {
                 .font(AppFont.subheadline)
                 .foregroundStyle(AppTheme.secondaryLabel)
         }
+    }
+
+    // MARK: - 心情週曆
+
+    private var weekStrip: some View {
+        let activeDays = viewModel.weekMoods.filter(\.hasSession).count
+        return VStack(alignment: .leading, spacing: AppSpacing.m) {
+            HStack {
+                Text("這 7 天的心情")
+                    .font(AppFont.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.label)
+                Spacer()
+                Text(activeDays == 0 ? "還沒有統整" : "\(activeDays) 天有聊")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.secondaryLabel)
+            }
+            HStack(spacing: 0) {
+                ForEach(viewModel.weekMoods) { day in
+                    dayDot(day)
+                }
+            }
+        }
+        .padding(.horizontal, AppSpacing.l)
+        .padding(.vertical, 14)
+        .glassSurface(cornerRadius: AppRadius.card)
+    }
+
+    private func dayDot(_ day: HistoryViewModel.DayMood) -> some View {
+        let isToday = Calendar.current.isDateInToday(day.date)
+        let weekday = Calendar.current.component(.weekday, from: day.date)
+        let label = isToday ? "今" : ["日", "一", "二", "三", "四", "五", "六"][weekday - 1]
+        let tint = day.mood?.tint ?? AppTheme.tertiaryContainer
+        return VStack(spacing: 6) {
+            Group {
+                if day.hasSession {
+                    Circle().fill(
+                        RadialGradient(colors: [.white, tint], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 16)
+                    )
+                } else {
+                    Circle().strokeBorder(AppTheme.secondaryLabel.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                }
+            }
+            .frame(width: 26, height: 26)
+            Text(label)
+                .font(.caption.weight(isToday ? .bold : .regular))
+                .foregroundStyle(isToday ? AppTheme.accent : AppTheme.secondaryLabel)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement()
+        .accessibilityLabel("\(isToday ? "今天" : "星期" + label)：\(day.mood?.rawValue ?? (day.hasSession ? "有統整" : "沒有統整"))")
     }
 
     private var moodFilterBar: some View {
@@ -181,6 +238,7 @@ struct HistoryView: View {
                     .padding(.top, AppSpacing.xs)
                 ForEach(group.items) { item in
                     historyRow(item)
+                        .modifier(FirstRowTarget(isFirst: item.id == viewModel.sessions.first?.id))
                         .onAppear {
                             guard let userId = session.userId else { return }
                             Task {
@@ -261,6 +319,19 @@ struct HistoryView: View {
             }
         }
         .accessibilityHint("點兩下查看統整，長按可刪除")
+    }
+}
+
+/// 只在第一筆加上導覽標記
+private struct FirstRowTarget: ViewModifier {
+    let isFirst: Bool
+
+    func body(content: Content) -> some View {
+        if isFirst {
+            content.tutorialTarget(.historyFirstRow)
+        } else {
+            content
+        }
     }
 }
 

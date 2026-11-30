@@ -264,6 +264,39 @@ struct GradientProgressBar: View {
     }
 }
 
+// MARK: - 進度圓環
+
+struct ProgressRing: View {
+    /// 0...1
+    let progress: Double
+    var lineWidth: CGFloat = 6
+    var label: String?
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(AppTheme.primary.opacity(0.12), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: min(max(progress, 0), 1))
+                .stroke(
+                    AngularGradient(colors: [Color(hex: 0xF472B6), Color(hex: 0xFB923C)], center: .center),
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+            if let label {
+                Text(label)
+                    .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(AppTheme.label)
+                    .minimumScaleFactor(0.6)
+                    .padding(lineWidth)
+            }
+        }
+        .animation(AppMotion.standard, value: progress)
+        .accessibilityElement()
+        .accessibilityValue("\(Int(progress * 100))%")
+    }
+}
+
 // MARK: - 區段標題
 
 /// 分組列表上方的小標題（13pt）

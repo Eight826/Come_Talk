@@ -15,6 +15,8 @@ final class HomeViewModel {
     var timeOfDay: TimeOfDay = .day
     var displayName: String?
     var streakDays = 0
+    /// 最近一次統整時間（近 30 天內）
+    var lastSummaryDate: Date?
 
     private static let streakLookbackDays = 30
 
@@ -41,6 +43,18 @@ final class HomeViewModel {
             return "\(base)，\(displayName)"
         }
         return base
+    }
+
+    /// 「今天」「昨天」「3 天前」
+    var lastSummaryText: String {
+        guard let date = lastSummaryDate else { return "還沒有" }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: Date())).day ?? 0
+        switch days {
+        case ..<1: return "今天"
+        case 1: return "昨天"
+        default: return "\(days) 天前"
+        }
     }
 
     func loadHomeProfile(userId: String?) async {
@@ -72,6 +86,7 @@ final class HomeViewModel {
             ) ?? Date()
             let sessions = try await chatHistoryRepository.loadSessions(userId: userId, since: since)
             streakDays = Self.consecutiveStreakDays(from: sessions.map(\.savedAt))
+            lastSummaryDate = sessions.map(\.savedAt).max()
         } catch {
             streakDays = 0
         }

@@ -16,7 +16,7 @@ struct ChatTopBarView: View {
 
     var body: some View {
         HStack(spacing: AppSpacing.s) {
-            CircleIconButton(systemImage: "xmark", accessibilityLabel: "關閉聊天", tint: AppTheme.secondaryLabel, action: onDismiss)
+            CircleIconButton(systemImage: "chevron.left", accessibilityLabel: "返回小島", tint: AppTheme.secondaryLabel, action: onDismiss)
 
             HStack(spacing: 10) {
                 CompanionAvatarView(size: 36)
@@ -34,6 +34,7 @@ struct ChatTopBarView: View {
             .accessibilityElement(children: .combine)
 
             CircleIconButton(systemImage: "lifepreserver", accessibilityLabel: "求助資源", tint: AppTheme.secondary, action: onShowHelpResources)
+                .tutorialTarget(.chatHelp)
 
             Button(action: onSummarize) {
                 Group {
@@ -53,6 +54,7 @@ struct ChatTopBarView: View {
             .disabled(!canSummarize || isSummarizing)
             .opacity(canSummarize || isSummarizing ? 1 : 0.45)
             .accessibilityLabel("統整這次對話")
+            .tutorialTarget(.chatSummarize)
         }
         .padding(.horizontal, AppSpacing.l)
         .padding(.vertical, AppSpacing.s)

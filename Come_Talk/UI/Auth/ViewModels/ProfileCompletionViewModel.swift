@@ -81,12 +81,26 @@ final class ProfileCompletionViewModel {
         step = previous
     }
 
-    /// 第三方登入已有名稱時預先帶入暱稱
+    /// 帶入已存在的資料：第三方登入的名稱，或編輯個人資料時的全部欄位
     func prefillFromExistingProfile() async {
-        guard displayName.isEmpty,
-              let profile = try? await userRepository.fetchProfile(userId: userId),
-              let name = profile.displayName, !name.isEmpty else { return }
-        displayName = name
+        guard let profile = try? await userRepository.fetchProfile(userId: userId) else { return }
+        if displayName.isEmpty, let name = profile.displayName, !name.isEmpty {
+            displayName = name
+        }
+        if let age = profile.age, (13...120).contains(age) {
+            selectedAge = age
+        }
+        if selectedGender == nil, let raw = profile.gender {
+            selectedGender = GenderOption(rawValue: raw)
+        }
+        if selectedReason == nil, let reason = profile.reasonForUse, !reason.isEmpty {
+            if let option = ReasonForUseOption.allCases.first(where: { $0 != .other && $0.label == reason }) {
+                selectedReason = option
+            } else {
+                selectedReason = .other
+                reasonOtherText = reason
+            }
+        }
     }
 
     func submit() async -> Bool {

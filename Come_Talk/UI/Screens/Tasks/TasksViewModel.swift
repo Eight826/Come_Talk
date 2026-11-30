@@ -80,6 +80,20 @@ final class TasksViewModel {
         listeningDateKey = nil
     }
 
+    /// 今日每日任務：已完成數／總數
+    var dailyCompletion: (done: Int, total: Int) {
+        let daily = definitions.filter { $0.type == .daily }
+        let done = daily.filter { progress(for: $0)?.completed == true }.count
+        return (done, daily.count)
+    }
+
+    /// 已完成但還沒領取的 XP
+    var claimableXP: Int {
+        definitions
+            .filter { progress(for: $0)?.completed == true && progress(for: $0)?.claimed != true }
+            .reduce(0) { $0 + $1.rewardXP }
+    }
+
     func progress(for definition: TaskDefinition) -> TaskProgress? {
         progressByTaskId[definition.id]
     }
