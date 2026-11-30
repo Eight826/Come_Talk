@@ -21,14 +21,11 @@ final class AuthViewModel {
     var email = ""
     var password = ""
     var confirmPassword = ""
-    var displayName = ""
-    var selectedAge = 25
-    var selectedGender: GenderOption?
-    var selectedReason: ReasonForUseOption?
-    var reasonOtherText = ""
 
     private(set) var isLoading = false
     var errorMessage: String?
+    /// 一般提示（例如重設密碼信已寄出）
+    var infoMessage: String?
 
     private let authService = AuthService()
     private let userRepository = UserRepository()
@@ -37,18 +34,41 @@ final class AuthViewModel {
     func switchMode(to newMode: AuthMode) {
         mode = newMode
         errorMessage = nil
+        infoMessage = nil
         password = ""
         confirmPassword = ""
-        if newMode == .login {
-            selectedAge = 25
-            selectedGender = nil
-            selectedReason = nil
-            reasonOtherText = ""
+    }
+
+    /// 密碼強度 0...3（只作為畫面提示）
+    var passwordStrength: Int {
+        guard password.count >= 6 else { return password.isEmpty ? 0 : 1 }
+        var score = 1
+        if password.count >= 10 { score += 1 }
+        let hasLetter = password.contains { $0.isLetter }
+        let hasNumber = password.contains { $0.isNumber }
+        let hasSymbol = password.contains { !$0.isLetter && !$0.isNumber }
+        if hasLetter && hasNumber && (hasSymbol || password.count >= 12) { score += 1 }
+        return min(score, 3)
+    }
+
+    func sendPasswordReset() async {
+        errorMessage = nil
+        infoMessage = nil
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            try await authService.sendPasswordReset(email: email)
+            infoMessage = "重設密碼信已寄到你的信箱。"
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription
+                ?? error.localizedDescription
         }
     }
 
     func submit() async {
         errorMessage = nil
+        infoMessage = nil
         isLoading = true
         defer { isLoading = false }
 
@@ -62,13 +82,7 @@ final class AuthViewModel {
                     email: user.email ?? trimmedEmail
                 )
             case .register:
-                let profileInput = try authService.validateProfileRegistration(
-                    displayName: displayName,
-                    age: selectedAge,
-                    gender: selectedGender,
-                    reason: selectedReason,
-                    reasonOtherText: reasonOtherText
-                )
+                // 註冊只需 Email 與密碼；暱稱、年紀等由登入後的「完成個人資料」填寫
                 try authService.validateRegistration(
                     email: email,
                     password: password,
@@ -76,10 +90,9 @@ final class AuthViewModel {
                 )
                 let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
                 let user = try await authService.signUp(email: trimmedEmail, password: password)
-                try await userRepository.createRegistrationProfile(
+                try await userRepository.ensureProfileExists(
                     userId: user.uid,
-                    email: trimmedEmail,
-                    input: profileInput
+                    email: trimmedEmail
                 )
             }
         } catch {

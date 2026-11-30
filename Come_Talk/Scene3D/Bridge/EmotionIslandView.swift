@@ -14,6 +14,8 @@ struct EmotionIslandView: View {
 
     let isHatched: Bool
     let mascotMood: MascotMood
+    /// 首頁不在畫面上時暫停 3D 渲染
+    var isPaused: Bool = false
 
     private var unlockedInventory: IslandDecorationInventory {
         decorationStore.unlockedInventory(
@@ -45,6 +47,7 @@ struct EmotionIslandView: View {
             placementCandidateBlocks: placementCandidates,
             allowsUserInteraction: true,
             allowsBlockTaps: isHatched && !islandGrowth.isMergeAnimationActive,
+            isPaused: isPaused,
             onTapBlock: handleTap(at:),
             onLongPressBlock: handleLongPress(at:)
         )

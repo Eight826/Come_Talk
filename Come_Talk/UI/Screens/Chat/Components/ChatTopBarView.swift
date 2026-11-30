@@ -2,7 +2,7 @@
 //  ChatTopBarView.swift
 //  Come_Talk
 //
-//  聊天視窗頂部列 — 頭像、標題、求助資源、統整分析與關閉。
+//  聊天頂部列 — 關閉、陪伴者、求助資源、統整。
 //
 
 import SwiftUI
@@ -15,79 +15,55 @@ struct ChatTopBarView: View {
     var onDismiss: () -> Void
 
     var body: some View {
-        HStack {
-            HStack(spacing: 12) {
-                CompanionAvatarView(size: 40)
-                Text("Come,Talk")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(Color(hex: 0x701A75))
-            }
+        HStack(spacing: AppSpacing.s) {
+            CircleIconButton(systemImage: "xmark", accessibilityLabel: "關閉聊天", tint: AppTheme.secondaryLabel, action: onDismiss)
 
-            Spacer()
-
-            HStack(spacing: 8) {
-                Button(action: onShowHelpResources) {
-                    Image(systemName: "lifepreserver")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color(hex: 0x701A75))
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(Color(hex: 0x701A75).opacity(0.08)))
+            HStack(spacing: 10) {
+                CompanionAvatarView(size: 36)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(AppTheme.assistantName)
+                        .font(AppFont.headline)
+                        .foregroundStyle(AppTheme.label)
+                    Text("陪你慢慢說")
+                        .font(AppFont.footnote)
+                        .foregroundStyle(AppTheme.secondaryLabel)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("求助資源")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 4)
+            .accessibilityElement(children: .combine)
 
-                Button(action: onSummarize) {
-                    Group {
-                        if isSummarizing {
-                            ProgressView()
-                                .tint(Color(hex: 0x701A75))
-                        } else {
-                            Text("統整分析")
-                                .font(.system(size: 13, weight: .semibold))
-                        }
+            CircleIconButton(systemImage: "lifepreserver", accessibilityLabel: "求助資源", tint: AppTheme.secondary, action: onShowHelpResources)
+
+            Button(action: onSummarize) {
+                Group {
+                    if isSummarizing {
+                        ProgressView().tint(.white)
+                    } else {
+                        Text("統整")
+                            .font(AppFont.subheadline.weight(.semibold))
                     }
-                    .frame(minWidth: 72, minHeight: 36)
-                    .foregroundStyle(Color(hex: 0x701A75))
-                    .background(
-                        Capsule()
-                            .fill(Color(hex: 0x701A75).opacity(0.08))
-                    )
                 }
-                .buttonStyle(.plain)
-                .disabled(!canSummarize || isSummarizing)
-                .accessibilityLabel("統整分析")
-
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color(hex: 0x64748B))
-                        .frame(width: 40, height: 40)
-                        .background {
-                            Circle()
-                                .fill(Color.white.opacity(0.35))
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("關閉聊天")
+                .foregroundStyle(.white)
+                .frame(minWidth: 64, minHeight: AppSpacing.minTouch)
+                .background(Capsule().fill(AppTheme.primary))
+                .contentShape(Capsule())
             }
+            .buttonStyle(PressableButtonStyle(scale: 0.94))
+            .disabled(!canSummarize || isSummarizing)
+            .opacity(canSummarize || isSummarizing ? 1 : 0.45)
+            .accessibilityLabel("統整這次對話")
         }
-        .padding(.horizontal, 24)
-        .frame(height: 64)
+        .padding(.horizontal, AppSpacing.l)
+        .padding(.vertical, AppSpacing.s)
         .background {
             Rectangle()
                 .fill(.ultraThinMaterial)
-                .background {
-                    Color.white.opacity(0.72)
+                .overlay(Color(light: 0xFFFFFF, dark: 0x24203C, lightAlpha: 0.35, darkAlpha: 0.35))
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(AppTheme.separator).frame(height: 0.5)
                 }
-                .shadow(color: AppTheme.primary.opacity(0.06), radius: 14, y: 5)
-        }
-        .overlay(alignment: .bottom) {
-            LinearGradient(
-                colors: [.clear, Color(hex: 0xE8DCF8).opacity(0.35), .clear],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            .frame(height: 1)
+                .ignoresSafeArea(edges: .top)
         }
     }
 }
@@ -97,4 +73,5 @@ struct ChatTopBarView: View {
         ChatTopBarView(onDismiss: {})
         Spacer()
     }
+    .background(AmbientOrbBackground())
 }

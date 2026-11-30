@@ -10,134 +10,86 @@ import SwiftUI
 struct HomeDecorationInventoryBar: View {
     let inventory: IslandDecorationInventory
     @Binding var selectedKind: DecorationThumbnailKind?
-
-    private let compactCardSize: CGFloat = 40
-    private let expandedCardSize: CGFloat = 60
+    /// 首頁不在畫面上時，選中的 3D 預覽也停止
+    var isActive: Bool = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(alignment: .leading, spacing: AppSpacing.s) {
+            HStack(spacing: AppSpacing.s) {
                 Text("裝飾物")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.7))
+                    .font(AppFont.footnote.weight(.semibold))
+                    .foregroundStyle(AppTheme.label)
+                Text(selectedKind != nil ? "點島上的格子放置，再點一次取消" : "點島上的裝飾收回，長按旋轉")
+                    .font(AppFont.footnote)
+                    .foregroundStyle(selectedKind != nil ? AppTheme.accent : AppTheme.secondaryLabel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
 
-                if selectedKind != nil {
-                    Text("點島上格子放置 · 再點取消")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(AppTheme.primaryDim.opacity(0.85))
-                } else {
-                    Text("點一下收回 · 長按旋轉 90°")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.55))
+            HStack(spacing: AppSpacing.s) {
+                ForEach(DecorationThumbnailKind.allCases) { kind in
+                    inventoryCard(kind: kind, count: kind.count(in: inventory), isSelected: selectedKind == kind)
                 }
             }
-            .padding(.horizontal, 2)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(DecorationThumbnailKind.allCases) { kind in
-                        inventoryCard(
-                            kind: kind,
-                            count: kind.count(in: inventory),
-                            isSelected: selectedKind == kind
-                        )
-                    }
-                }
-                .padding(.horizontal, 2)
-                .padding(.vertical, 4)
-                .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selectedKind)
-            }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.white.opacity(0.42))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(
-                            selectedKind != nil
-                                ? AppTheme.primary.opacity(0.35)
-                                : Color.white.opacity(0.6),
-                            lineWidth: selectedKind != nil ? 1.5 : 1
-                        )
-                }
-                .shadow(color: AppTheme.primary.opacity(0.06), radius: 10, y: 4)
+        .padding(AppSpacing.m)
+        .glassSurface(cornerRadius: AppRadius.card)
+        .overlay {
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .strokeBorder(AppTheme.primary.opacity(selectedKind != nil ? 0.35 : 0), lineWidth: 1.5)
         }
-        .padding(.horizontal, 28)
-        .padding(.bottom, 10)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(
-                    LinearGradient(
-                        colors: [Color.black.opacity(0.06), Color.clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .frame(height: 6)
-                .offset(y: 10)
-                .allowsHitTesting(false)
-        }
+        .animation(AppMotion.standard, value: selectedKind)
+        .sensoryFeedback(.selection, trigger: selectedKind)
     }
 
-    private func inventoryCard(
-        kind: DecorationThumbnailKind,
-        count: Int,
-        isSelected: Bool
-    ) -> some View {
-        let size = isSelected ? expandedCardSize : compactCardSize
+    private func inventoryCard(kind: DecorationThumbnailKind, count: Int, isSelected: Bool) -> some View {
         let isEnabled = count > 0
 
         return Button {
             guard isEnabled || isSelected else { return }
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                selectedKind = isSelected ? nil : kind
-            }
+            selectedKind = isSelected ? nil : kind
         } label: {
-            VStack(spacing: isSelected ? 5 : 2) {
+            VStack(spacing: 4) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: isSelected ? 12 : 10, style: .continuous)
-                        .fill(Color.white.opacity(isSelected ? 0.62 : 0.4))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: isSelected ? 12 : 10, style: .continuous)
-                                .stroke(
-                                    AppTheme.primary.opacity(isSelected ? 0.4 : 0.08),
-                                    lineWidth: isSelected ? 1.5 : 1
-                                )
-                        }
+                    RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous)
+                        .fill(Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: isSelected ? 0.75 : 0.45, darkAlpha: isSelected ? 0.16 : 0.08))
 
-                    DecorationThumbnailSceneView(kind: kind, isExpanded: isSelected)
-                        .opacity(isEnabled ? 1 : 0.35)
-                        .allowsHitTesting(false)
+                    if isSelected && isActive {
+                        // 只有選中的那一個用即時 3D 慢慢轉
+                        DecorationThumbnailSceneView(kind: kind, isExpanded: true)
+                            .allowsHitTesting(false)
+                    } else if let image = DecorationThumbnailImageCache.image(for: kind) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .opacity(isEnabled ? 1 : 0.35)
+                    }
                 }
-                .frame(width: size, height: size)
+                .frame(height: 56)
+                .overlay {
+                    RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous)
+                        .strokeBorder(AppTheme.primary.opacity(isSelected ? 0.5 : 0), lineWidth: 1.5)
+                }
                 .overlay(alignment: .topTrailing) {
                     Text("\(count)")
-                        .font(.system(size: isSelected ? 10 : 9, weight: .bold))
+                        .font(.caption2.weight(.bold).monospacedDigit())
                         .foregroundStyle(.white)
-                        .padding(.horizontal, isSelected ? 5 : 4)
-                        .padding(.vertical, isSelected ? 2 : 1)
-                        .background {
-                            Capsule()
-                                .fill(
-                                    count > 0
-                                        ? AppTheme.primaryDim
-                                        : AppTheme.primary.opacity(0.35)
-                                )
-                        }
-                        .offset(x: isSelected ? 4 : 3, y: isSelected ? -4 : -3)
+                        .padding(.horizontal, 6)
+                        .frame(minWidth: 20, minHeight: 20)
+                        .background(Capsule().fill(isEnabled ? AppTheme.primary : AppTheme.secondaryLabel.opacity(0.5)))
+                        .offset(x: 4, y: -4)
                 }
 
                 Text(kind.title)
-                    .font(.system(size: 9, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(
-                        AppTheme.onSurfaceVariant.opacity(isSelected ? 0.9 : 0.65)
-                    )
+                    .font(AppFont.footnote.weight(isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.secondaryLabel)
             }
+            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(scale: 0.94))
         .disabled(!isEnabled && !isSelected)
+        .accessibilityLabel("\(kind.title)，剩 \(count) 個")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

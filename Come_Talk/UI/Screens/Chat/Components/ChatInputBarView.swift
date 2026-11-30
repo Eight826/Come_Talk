@@ -17,74 +17,44 @@ struct ChatInputBarView: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .bottom, spacing: AppSpacing.s) {
             Button(action: onVoiceTapped) {
                 Image(systemName: "mic.fill")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(AppTheme.primaryDim)
-                    .frame(width: 40, height: 40)
-                    .background {
-                        Circle()
-                            .fill(AppTheme.primary.opacity(0.1))
-                    }
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(width: AppSpacing.minTouch, height: AppSpacing.minTouch)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle(scale: 0.9))
+            .accessibilityLabel("語音輸入")
 
             TextField("寫下此刻的感受…", text: $text, axis: .vertical)
-                .font(.title3.weight(.regular))
-                .foregroundStyle(AppTheme.onSurface)
-                .lineLimit(1...4)
+                .font(AppFont.body)
+                .foregroundStyle(AppTheme.label)
+                .lineLimit(1...5)
+                .padding(.vertical, 11)
 
             Button(action: onSendTapped) {
                 Image(systemName: "arrow.up")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background {
-                        Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        AppTheme.primaryFixedDim,
-                                        AppTheme.primary
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .shadow(color: AppTheme.primary.opacity(0.22), radius: 8, y: 4)
-                    }
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(canSend ? AppTheme.primary : AppTheme.secondaryLabel.opacity(0.35)))
+                    .frame(width: AppSpacing.minTouch, height: AppSpacing.minTouch)
             }
-            .buttonStyle(.plain)
-            .opacity(canSend ? 1 : 0.5)
+            .buttonStyle(PressableButtonStyle(scale: 0.9))
             .disabled(!canSend)
+            .animation(AppMotion.press, value: canSend)
+            .accessibilityLabel("送出")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(minHeight: 56)
-        .background {
-            Capsule()
-                .fill(.ultraThinMaterial)
-                .background {
-                    Capsule()
-                        .fill(Color.white.opacity(0.78))
-                }
-                .overlay {
-                    Capsule()
-                        .stroke(Color.white.opacity(0.55), lineWidth: 1)
-                }
-                .shadow(color: AppTheme.primary.opacity(0.06), radius: 14, y: 5)
-        }
+        .padding(.horizontal, 4)
+        .glassSurface(cornerRadius: 26)
     }
 }
 
 #Preview {
     @Previewable @State var text = ""
 
-    ChatInputBarView(
-        text: $text,
-        onVoiceTapped: {},
-        onSendTapped: {}
-    )
-    .padding()
+    ChatInputBarView(text: $text, onVoiceTapped: {}, onSendTapped: {})
+        .padding()
+        .background(AmbientOrbBackground())
 }

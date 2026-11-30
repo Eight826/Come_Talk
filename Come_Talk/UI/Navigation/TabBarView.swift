@@ -2,71 +2,55 @@
 //  TabBarView.swift
 //  Come_Talk
 //
-//  底部浮動導覽列。
+//  底部浮動玻璃導覽列（高 64pt，選中的分頁有主色膠囊）。
 //
 
 import SwiftUI
 
-/// 底部 UI 叢集 — 玻璃質感導覽列與分頁切換
 struct TabBarView: View {
     @Binding var selectedTab: AppTab
+    @Namespace private var pill
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases, id: \.self) { tab in
-                navItem(tab: tab, isActive: selectedTab == tab)
-                    .frame(maxWidth: .infinity)
+                item(tab)
             }
         }
         .padding(.horizontal, 6)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background {
-            Capsule()
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    Capsule()
-                        .stroke(Color.white.opacity(0.35), lineWidth: 1)
-                }
-                .shadow(color: Color(hex: 0xD8B4FE).opacity(0.22), radius: 16, y: 6)
-        }
-        .padding(.horizontal, 28)
+        .frame(height: 64)
+        .sensoryFeedback(.selection, trigger: selectedTab)
+        .glassSurface(cornerRadius: 32)
+        .padding(.horizontal, AppSpacing.page)
+        .padding(.bottom, 4)
     }
 
-    private func navItem(tab: AppTab, isActive: Bool) -> some View {
-        Button {
+    private func item(_ tab: AppTab) -> some View {
+        let isActive = selectedTab == tab
+        return Button {
             selectedTab = tab
         } label: {
             VStack(spacing: 2) {
-                Image(systemName: tab.icon)
-                    .font(.system(size: 13, weight: isActive ? .semibold : .regular))
-                    .foregroundStyle(
-                        isActive
-                            ? Color(hex: 0xC4B5FD)
-                            : Color(hex: 0xA78BFA).opacity(0.55)
-                    )
-                    .frame(width: 34, height: 26)
-                    .background {
-                        if isActive {
-                            Capsule()
-                                .fill(.white.opacity(0.5))
-                                .frame(width: 36, height: 24)
-                        }
-                    }
-
+                Image(systemName: isActive ? tab.selectedIcon : tab.icon)
+                    .font(.system(size: 19, weight: isActive ? .semibold : .regular))
+                    .frame(height: 24)
                 Text(tab.title)
-                    .font(.system(size: 9, weight: isActive ? .semibold : .medium))
-                    .foregroundStyle(
-                        isActive
-                            ? AppTheme.onSurface.opacity(0.75)
-                            : AppTheme.onSurfaceVariant.opacity(0.45)
-                    )
+                    .font(.system(size: 10, weight: isActive ? .semibold : .medium))
             }
-            .frame(minHeight: 40)
-            .contentShape(Rectangle())
+            .foregroundStyle(isActive ? AppTheme.accent : AppTheme.secondaryLabel)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background {
+                if isActive {
+                    Capsule()
+                        .fill(AppTheme.primary.opacity(0.12))
+                        .matchedGeometryEffect(id: "pill", in: pill)
+                }
+            }
+            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(scale: 0.94))
         .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
 
@@ -74,11 +58,10 @@ struct TabBarView: View {
     @Previewable @State var tab: AppTab = .home
 
     ZStack {
-        Color.purple.opacity(0.1).ignoresSafeArea()
+        AmbientOrbBackground()
         VStack {
             Spacer()
             TabBarView(selectedTab: $tab)
-                .padding(.bottom, 24)
         }
     }
 }

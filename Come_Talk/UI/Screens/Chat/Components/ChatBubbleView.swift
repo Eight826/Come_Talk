@@ -15,147 +15,101 @@ struct ChatBubbleView: View {
     @State private var appeared = false
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
+        HStack(alignment: .bottom, spacing: AppSpacing.s) {
             if message.sender == .user {
-                Spacer(minLength: 48)
+                Spacer(minLength: 56)
             } else {
-                assistantAvatar
+                CompanionAvatarView(size: 30)
             }
 
             content
 
-            if message.sender == .user {
-                userAvatar
-            } else {
-                Spacer(minLength: 48)
+            if message.sender == .assistant {
+                Spacer(minLength: 40)
             }
         }
         .opacity(appeared ? 1 : 0)
-        .offset(y: appeared ? 0 : 10)
-        .scaleEffect(message.animateAsNew && appeared ? 1 : (message.animateAsNew ? 0.95 : 1))
+        .offset(y: appeared ? 0 : 8)
         .onAppear {
-            if message.animateAsNew {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.64)) {
-                    appeared = true
-                }
-            } else {
-                withAnimation(.easeOut(duration: 0.25)) {
-                    appeared = true
-                }
+            withAnimation(message.animateAsNew ? .spring(response: 0.35, dampingFraction: 0.8) : .easeOut(duration: 0.2)) {
+                appeared = true
             }
         }
     }
 
-    private var userAvatar: some View {
-        UserAvatarView(photoURL: userPhotoURL, size: 32)
-    }
-
-    private var assistantAvatar: some View {
-        CompanionAvatarView(size: 32)
-    }
+    private var isUser: Bool { message.sender == .user }
 
     private var content: some View {
-        VStack(alignment: message.sender == .user ? .trailing : .leading, spacing: 8) {
-            bubbleText
+        VStack(alignment: isUser ? .trailing : .leading, spacing: 6) {
+            Text(message.text)
+                .font(AppFont.body)
+                .foregroundStyle(isUser ? .white : AppTheme.label)
+                .multilineTextAlignment(.leading)
+                .textSelection(.enabled)
+                .padding(.horizontal, 15)
+                .padding(.vertical, 11)
+                .background { bubbleBackground }
 
             if !message.quickReplies.isEmpty {
                 quickReplyButtons
             }
 
-            Text("\(message.sender.displayName) • \(message.relativeTimeLabel)")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.4))
-                .padding(message.sender == .user ? .trailing : .leading, 4)
+            Text(message.relativeTimeLabel)
+                .font(.caption2)
+                .foregroundStyle(AppTheme.secondaryLabel.opacity(0.8))
+                .padding(.horizontal, 6)
         }
-        .frame(maxWidth: .infinity, alignment: message.sender == .user ? .trailing : .leading)
-    }
-
-    private var bubbleText: some View {
-        Text(message.text)
-            .font(.title3.weight(.light))
-            .foregroundStyle(AppTheme.onSurface)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
-            .background { bubbleBackground }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(message.sender.displayName)：\(message.text)")
     }
 
     @ViewBuilder
     private var bubbleBackground: some View {
-        switch message.sender {
-        case .assistant:
-            ZStack {
-                assistantBubbleShape
-                    .fill(.ultraThinMaterial)
-                assistantBubbleShape
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                AppTheme.tertiaryContainer.opacity(0.2),
-                                AppTheme.primaryContainer.opacity(0.15)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
+        if isUser {
+            bubbleShape
+                .fill(
+                    LinearGradient(
+                        colors: [AppTheme.primary, AppTheme.primaryDim],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
                     )
-            }
-            .overlay {
-                assistantBubbleShape
-                    .stroke(.white.opacity(0.2), lineWidth: 1)
-            }
-            .shadow(color: AppTheme.primary.opacity(0.04), radius: 15, y: 10)
-        case .user:
-            userBubbleShape
+                )
+                .shadow(color: AppTheme.primary.opacity(0.18), radius: 8, y: 4)
+        } else {
+            bubbleShape
                 .fill(.ultraThinMaterial)
-                .overlay {
-                    userBubbleShape
-                        .stroke(.white.opacity(0.4), lineWidth: 1)
-                }
-                .shadow(color: .black.opacity(0.04), radius: 4, y: 2)
+                .overlay(bubbleShape.fill(Color(light: 0xFFFFFF, dark: 0x24203C, lightAlpha: 0.55, darkAlpha: 0.45)))
+                .overlay(bubbleShape.strokeBorder(Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.7, darkAlpha: 0.1), lineWidth: 1))
         }
     }
 
-    private var assistantBubbleShape: UnevenRoundedRectangle {
+    /// 靠近說話者的那一角收小，像 iMessage
+    private var bubbleShape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
-            topLeadingRadius: 16,
-            bottomLeadingRadius: 0,
-            bottomTrailingRadius: 16,
-            topTrailingRadius: 16,
-            style: .continuous
-        )
-    }
-
-    private var userBubbleShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            topLeadingRadius: 16,
-            bottomLeadingRadius: 16,
-            bottomTrailingRadius: 0,
-            topTrailingRadius: 16,
+            topLeadingRadius: 20,
+            bottomLeadingRadius: isUser ? 20 : 6,
+            bottomTrailingRadius: isUser ? 6 : 20,
+            topTrailingRadius: 20,
             style: .continuous
         )
     }
 
     private var quickReplyButtons: some View {
-        HStack(spacing: 8) {
-            ForEach(message.quickReplies, id: \.self) { reply in
-                Button {
-                    onQuickReply?(reply)
-                } label: {
-                    Text(reply)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(AppTheme.primary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 6)
-                        .background {
-                            Capsule()
-                                .fill(.white.opacity(0.2))
-                                .overlay {
-                                    Capsule()
-                                        .stroke(.white.opacity(0.4), lineWidth: 1)
-                                }
-                        }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: AppSpacing.s) {
+                ForEach(message.quickReplies, id: \.self) { reply in
+                    Button {
+                        onQuickReply?(reply)
+                    } label: {
+                        Text(reply)
+                            .font(AppFont.subheadline)
+                            .foregroundStyle(AppTheme.accent)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 36)
+                            .glassSurface(cornerRadius: 18, shadow: false)
+                    }
+                    .buttonStyle(PressableButtonStyle(scale: 0.95))
                 }
-                .buttonStyle(.plain)
             }
         }
     }

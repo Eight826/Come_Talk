@@ -8,60 +8,51 @@ import SwiftUI
 struct AuthContainerView: View {
     @State private var viewModel = AuthViewModel()
 
-    private var authEnvironment: HomeEnvironment {
-        HomeEnvironment(weather: .sunny, timeOfDay: .day)
-    }
-
     var body: some View {
         ZStack {
-            HomeBackgroundView(environment: authEnvironment, useDreamyStyle: true)
+            AmbientOrbBackground(palette: .automatic)
 
             ScrollView {
-                VStack(spacing: 0) {
-                    brandHeader
-                        .padding(.top, 52)
-                        .padding(.bottom, 10)
+                Group {
+                    switch viewModel.mode {
+                    case .login:
+                        VStack(spacing: 0) {
+                            VStack(spacing: AppSpacing.s) {
+                                ComeTalkBrandTitle(size: 40)
+                                Text("把心事放在小島上，慢慢說")
+                                    .font(AppFont.subheadline)
+                                    .foregroundStyle(AppTheme.secondaryLabel)
+                            }
+                            .padding(.top, 36)
 
-                    AuthIslandHeroView(height: viewModel.mode == .login ? 220 : 180)
-                        .frame(maxWidth: .infinity)
+                            AuthIslandHeroView(height: 200)
 
-                    // 表單緊貼島嶼下方一點點
-                    Group {
-                        switch viewModel.mode {
-                        case .login:
                             LoginView(viewModel: viewModel)
-                        case .register:
-                            RegisterView(viewModel: viewModel)
                         }
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .leading).combined(with: .opacity),
+                            removal: .move(edge: .leading).combined(with: .opacity)
+                        ))
+                    case .register:
+                        RegisterView(viewModel: viewModel)
+                            .padding(.top, AppSpacing.s)
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .trailing).combined(with: .opacity),
+                                removal: .move(edge: .trailing).combined(with: .opacity)
+                            ))
                     }
-                    .padding(.top, 14)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 40)
+                .padding(.horizontal, AppSpacing.page)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
         }
-    }
-
-    private var brandHeader: some View {
-        VStack(spacing: 8) {
-            ComeTalkBrandTitle(size: 36)
-                .padding(.bottom, 2)
-
-            if viewModel.mode == .register {
-                Text("THE WEIGHTLESS SANCTUARY")
-                    .font(.caption.weight(.heavy))
-                    .tracking(AppTheme.headerTracking)
-                    .textCase(.uppercase)
-                    .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.35))
-            }
-
-            Text(viewModel.mode == .login ? "歡迎來到情緒島嶼，釋放你的所有煩惱" : "建立你的空間")
-                .font(.system(size: 14, design: .rounded))
-                .foregroundStyle(AppTheme.onSurfaceVariant)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
-        }
+        .animation(AppMotion.standard, value: viewModel.mode)
+        .animation(AppMotion.standard, value: viewModel.errorMessage)
+        .animation(AppMotion.standard, value: viewModel.infoMessage)
     }
 }
 

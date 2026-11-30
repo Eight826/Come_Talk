@@ -2,285 +2,205 @@
 //  ProfileView.swift
 //  Come_Talk
 //
-//  Profile 分頁 — 使用者資訊與登出。
+//  個人分頁 — 仿「設定」的分組列表：個人資料、外觀、支援、登出。
 //
 
 import SwiftUI
 
 struct ProfileView: View {
+    var isActive: Bool = true
+
     @Environment(SessionManager.self) private var session
     @Environment(AppearanceManager.self) private var appearance
 
     @State private var viewModel = ProfileViewModel()
+    @State private var showHelpResources = false
+    @State private var confirmSignOut = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                header
+        @Bindable var appearance = appearance
 
-                if viewModel.isLoading {
-                    ProgressView()
-                        .tint(AppTheme.primary)
-                        .padding(.top, 40)
-                } else {
-                    profileCard
-                    appearanceCard
-                    signOutButton
-                }
-
-                if let errorMessage = viewModel.errorMessage {
-                    Text(errorMessage)
-                        .font(.system(size: 13))
-                        .foregroundStyle(AppTheme.primaryDim)
-                }
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 48)
-            .padding(.bottom, 120)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { profileBackground }
-        .task {
-            await viewModel.loadProfile(
-                userId: session.userId,
-                currentUser: session.currentUser
-            )
-        }
-    }
-
-    // MARK: - Background
-
-    private var profileBackground: some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    Color(hex: 0xE4F0FA),
-                    Color(hex: 0xE8DCF8),
-                    Color(hex: 0xFFE6CC)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            AmbientOrbBackground(isActive: isActive)
 
-            Circle()
-                .fill(Color(hex: 0xC4B0E8).opacity(0.14))
-                .frame(width: 260, height: 260)
-                .blur(radius: 70)
-                .offset(x: -90, y: -140)
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.xxl) {
+                    Text("個人")
+                        .font(AppFont.largeTitle)
+                        .foregroundStyle(AppTheme.label)
+                        .accessibilityAddTraits(.isHeader)
 
-            Circle()
-                .fill(Color(hex: 0xFFD4B8).opacity(0.16))
-                .frame(width: 220, height: 220)
-                .blur(radius: 70)
-                .offset(x: 110, y: 220)
+                    identityCard
+
+                    if viewModel.isLoading {
+                        ProgressView()
+                            .tint(AppTheme.primary)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        group(title: "個人資料") {
+                            row(title: "暱稱", value: viewModel.displayNameText)
+                            divider
+                            row(title: "年紀", value: viewModel.ageText)
+                            divider
+                            row(title: "性別", value: viewModel.genderText)
+                            divider
+                            reasonRow
+                        }
+                    }
+
+                    group(title: "外觀") {
+                        Picker("外觀", selection: $appearance.mode) {
+                            ForEach(AppAppearanceMode.allCases) { option in
+                                Text(option.label).tag(option)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(AppSpacing.m)
+                    }
+
+                    group(title: "支援") {
+                        Button {
+                            showHelpResources = true
+                        } label: {
+                            HStack(spacing: AppSpacing.m) {
+                                Image(systemName: "lifepreserver.fill")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 30, height: 30)
+                                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(AppTheme.secondary))
+                                Text("求助資源")
+                                    .font(AppFont.body)
+                                    .foregroundStyle(AppTheme.label)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(AppTheme.secondaryLabel.opacity(0.6))
+                            }
+                            .padding(.horizontal, AppSpacing.l)
+                            .frame(minHeight: 52)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    }
+
+                    VStack(spacing: AppSpacing.s) {
+                        Button {
+                            confirmSignOut = true
+                        } label: {
+                            HStack(spacing: AppSpacing.s) {
+                                if viewModel.isSigningOut {
+                                    ProgressView().tint(AppTheme.destructive)
+                                }
+                                Text("登出")
+                                    .font(AppFont.body)
+                            }
+                            .foregroundStyle(AppTheme.destructive)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .glassSurface(cornerRadius: AppRadius.card)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableButtonStyle(scale: 0.98))
+                        .disabled(viewModel.isSigningOut)
+
+                        if let errorMessage = viewModel.errorMessage {
+                            Text(errorMessage)
+                                .font(AppFont.footnote)
+                                .foregroundStyle(AppTheme.destructive)
+                        }
+                    }
+                }
+                .padding(.horizontal, AppSpacing.page)
+                .padding(.top, AppSpacing.s)
+                .padding(.bottom, AppSpacing.xxl)
+            }
+            .scrollIndicators(.hidden)
         }
-        .allowsHitTesting(false)
+        .task {
+            await viewModel.loadProfile(userId: session.userId, currentUser: session.currentUser)
+        }
+        .sheet(isPresented: $showHelpResources) {
+            ChatHelpResourcesSheet(onClose: { showHelpResources = false })
+        }
+        .confirmationDialog("要登出嗎？", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("登出", role: .destructive) { viewModel.signOut() }
+            Button("取消", role: .cancel) {}
+        }
     }
 
-    // MARK: - Header
+    // MARK: - 頭像卡
 
-    private var header: some View {
-        VStack(spacing: 16) {
+    private var identityCard: some View {
+        HStack(spacing: AppSpacing.l) {
             UserAvatarView(
                 photoURL: viewModel.photoURL(currentUser: session.currentUser),
-                size: 88,
+                size: 64,
                 showsBrandFrame: true
             )
-
-            VStack(spacing: 8) {
-                Text("個人")
-                    .font(.system(size: 28, weight: .light, design: .serif))
-                    .foregroundStyle(AppTheme.onSurface)
-                Text("你的 Come Talk 帳號")
-                    .font(.system(size: 14))
-                    .foregroundStyle(AppTheme.onSurfaceVariant)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(viewModel.displayNameText)
+                    .font(AppFont.title2)
+                    .foregroundStyle(AppTheme.label)
+                    .lineLimit(1)
+                Text(viewModel.emailText(currentUser: session.currentUser))
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppTheme.secondaryLabel)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
+        .padding(AppSpacing.l)
+        .glassSurface(cornerRadius: AppRadius.card)
+        .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Profile Card
+    // MARK: - 分組列表
 
-    private var profileCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            profileRow(title: "暱稱", value: viewModel.displayNameText)
-            softDivider
-            profileRow(title: "年紀", value: viewModel.ageText)
-            softDivider
-            profileRow(title: "性別", value: viewModel.genderText)
-            softDivider
-            reasonRow
-            softDivider
-            profileRow(title: "Email", value: viewModel.emailText(currentUser: session.currentUser))
+    private func group<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.s) {
+            SectionCaption(title: title)
+            VStack(spacing: 0, content: content)
+                .glassSurface(cornerRadius: AppRadius.card)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background { glassCardBackground(cornerRadius: 22) }
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(AppTheme.separator)
+            .frame(height: 1)
+            .padding(.leading, AppSpacing.l)
+    }
+
+    private func row(title: String, value: String) -> some View {
+        HStack {
+            Text(title)
+                .font(AppFont.body)
+                .foregroundStyle(AppTheme.label)
+            Spacer(minLength: AppSpacing.m)
+            Text(value)
+                .font(AppFont.body)
+                .foregroundStyle(AppTheme.secondaryLabel)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, AppSpacing.l)
+        .frame(minHeight: 52)
+        .accessibilityElement(children: .combine)
     }
 
     private var reasonRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xE888A8))
-                Text("使用原因")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.75))
-            }
-
+        VStack(alignment: .leading, spacing: 4) {
+            Text("使用原因")
+                .font(AppFont.body)
+                .foregroundStyle(AppTheme.label)
             Text(viewModel.reasonText)
-                .font(.system(size: 16))
-                .foregroundStyle(AppTheme.onSurface)
+                .font(AppFont.subheadline)
+                .foregroundStyle(AppTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(hex: 0xFCE8F0).opacity(0.72))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(Color(hex: 0xF5C0D4).opacity(0.45), lineWidth: 1)
-                }
-        }
-        .padding(.vertical, 10)
-    }
-
-    private var softDivider: some View {
-        Rectangle()
-            .fill(Color(hex: 0xE8DCF8).opacity(0.55))
-            .frame(height: 1)
-            .padding(.vertical, 2)
-    }
-
-    private func profileRow(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.7))
-            Text(value)
-                .font(.system(size: 16))
-                .foregroundStyle(AppTheme.onSurface)
-        }
-        .padding(.vertical, 12)
-    }
-
-    // MARK: - Appearance
-
-    private var appearanceCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("外觀主題")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AppTheme.onSurfaceVariant.opacity(0.7))
-
-            HStack(spacing: 8) {
-                ForEach(AppAppearanceMode.allCases) { option in
-                    appearanceChip(option: option)
-                }
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background { glassCardBackground(cornerRadius: 22) }
-    }
-
-    private func appearanceChip(option: AppAppearanceMode) -> some View {
-        let isSelected = appearance.mode == option
-
-        return Button {
-            appearance.mode = option
-        } label: {
-            Text(option.label)
-                .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background {
-                    Capsule(style: .continuous)
-                        .fill(
-                            isSelected
-                                ? Color.white.opacity(0.72)
-                                : Color.white.opacity(0.32)
-                        )
-                        .overlay {
-                            Capsule(style: .continuous)
-                                .stroke(
-                                    isSelected
-                                        ? LinearGradient(
-                                            colors: [Color(hex: 0xF472B6), Color(hex: 0xFB923C)],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        )
-                                        : LinearGradient(
-                                            colors: [Color.white.opacity(0.5), Color.white.opacity(0.35)],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        ),
-                                    lineWidth: isSelected ? 1.8 : 1
-                                )
-                        }
-                        .shadow(
-                            color: isSelected ? AppTheme.primary.opacity(0.12) : .clear,
-                            radius: 6,
-                            y: 2
-                        )
-                }
-                .foregroundStyle(
-                    isSelected
-                        ? AppTheme.primaryDim
-                        : AppTheme.onSurfaceVariant.opacity(0.7)
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Sign Out
-
-    private var signOutButton: some View {
-        Button {
-            viewModel.signOut()
-        } label: {
-            HStack(spacing: 8) {
-                if viewModel.isSigningOut {
-                    ProgressView()
-                        .tint(Color(hex: 0xB85C6E))
-                }
-                Text("登出")
-                    .font(.system(size: 16, weight: .semibold))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .foregroundStyle(Color(hex: 0x9A4A5C))
-            .background {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color(hex: 0xF5D6DC).opacity(0.78))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(Color(hex: 0xE8A8B4).opacity(0.55), lineWidth: 1)
-                    }
-                    .shadow(color: Color(hex: 0x9A4A5C).opacity(0.1), radius: 10, y: 4)
-            }
-        }
-        .disabled(viewModel.isSigningOut)
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Shared Card Chrome
-
-    private func glassCardBackground(cornerRadius: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(.ultraThinMaterial)
-            .background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color.white.opacity(0.78))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Color.white.opacity(0.55), lineWidth: 1)
-            }
-            .shadow(color: AppTheme.primary.opacity(0.06), radius: 14, y: 5)
+        .padding(.horizontal, AppSpacing.l)
+        .padding(.vertical, 14)
+        .accessibilityElement(children: .combine)
     }
 }
 

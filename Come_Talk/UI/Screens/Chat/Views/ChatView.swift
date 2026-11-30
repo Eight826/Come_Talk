@@ -27,7 +27,7 @@ struct ChatView: View {
         @Bindable var viewModel = viewModel
 
         ZStack {
-            ChatBackgroundView()
+            AmbientOrbBackground(palette: .automatic)
 
             VStack(spacing: 0) {
                 ChatTopBarView(
@@ -47,9 +47,10 @@ struct ChatView: View {
                 )
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 8) {
+                VStack(spacing: AppSpacing.s) {
                     if let errorMessage = viewModel.errorMessage {
                         chatErrorBanner(message: errorMessage)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
                     ChatInputBarView(
@@ -59,9 +60,10 @@ struct ChatView: View {
                     )
                     .disabled(viewModel.isLoadingHistory || viewModel.isSummarizing)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 16)
-                .padding(.top, 8)
+                .padding(.horizontal, AppSpacing.l)
+                .padding(.bottom, AppSpacing.s)
+                .padding(.top, AppSpacing.xs)
+                .animation(AppMotion.standard, value: viewModel.errorMessage)
             }
 
             if showRecording {
@@ -69,7 +71,6 @@ struct ChatView: View {
                     .transition(.opacity)
             }
         }
-        .background(Color(hex: 0xE8DCF8).opacity(0.35))
         .animation(.easeInOut(duration: 0.3), value: showRecording)
         .onAppear {
             viewModel.onSummarySaved = { newState in
@@ -87,7 +88,6 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showHelpResources) {
             ChatHelpResourcesSheet(onClose: { showHelpResources = false })
-                .presentationDetents([.medium, .large])
         }
         .sheet(item: $viewModel.summaryPresentation) { presentation in
             ChatSummaryReportSheet(
@@ -116,24 +116,23 @@ struct ChatView: View {
     }
 
     private func chatErrorBanner(message: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(AppTheme.primary)
+        HStack(spacing: AppSpacing.s) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .foregroundStyle(AppTheme.destructive)
             Text(message)
-                .font(.system(size: 12))
-                .foregroundStyle(AppTheme.onSurfaceVariant)
+                .font(AppFont.footnote)
+                .foregroundStyle(AppTheme.label)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button("關閉") {
                 viewModel.dismissError()
             }
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(AppTheme.secondary)
+            .font(AppFont.footnote.weight(.semibold))
+            .foregroundStyle(AppTheme.accent)
+            .frame(minHeight: AppSpacing.minTouch)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(AppTheme.surfaceContainerLowest.opacity(0.95))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, AppSpacing.m)
+        .glassSurface(cornerRadius: AppRadius.small, shadow: false)
     }
 }
 

@@ -124,6 +124,17 @@ struct AuthService {
         }
     }
 
+    /// 寄送重設密碼信（Firebase Auth 內建功能）
+    func sendPasswordReset(email: String) async throws {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        try validateEmail(trimmedEmail)
+        do {
+            try await Auth.auth().sendPasswordReset(withEmail: trimmedEmail)
+        } catch {
+            throw mapFirebaseError(error)
+        }
+    }
+
     func signOut() throws {
         GIDSignIn.sharedInstance.signOut()
         try Auth.auth().signOut()

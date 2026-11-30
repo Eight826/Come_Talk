@@ -19,8 +19,8 @@ struct ChatMessageListView: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     sectionHeader
-                        .padding(.bottom, 32)
-                        .padding(.top, 8)
+                        .padding(.bottom, AppSpacing.xl)
+                        .padding(.top, AppSpacing.l)
 
                     ForEach(messages) { message in
                         ChatBubbleView(
@@ -29,22 +29,24 @@ struct ChatMessageListView: View {
                             onQuickReply: onQuickReply
                         )
                         .id(message.id)
-                        .padding(.bottom, 40)
+                        .padding(.bottom, AppSpacing.l)
                     }
 
                     if showTypingIndicator {
                         ChatTypingIndicatorView()
-                            .padding(.bottom, 40)
+                            .padding(.bottom, AppSpacing.l)
+                            .transition(.opacity)
                     }
 
                     Color.clear
                         .frame(height: 1)
                         .id("bottom")
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
+                .padding(.horizontal, AppSpacing.l)
+                .padding(.bottom, AppSpacing.s)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .onChange(of: messages.count) { _, _ in
                 scrollToBottom(proxy: proxy)
             }
@@ -60,17 +62,14 @@ struct ChatMessageListView: View {
     }
 
     private var sectionHeader: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "leaf.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color(hex: 0x6B9E5E).opacity(0.85))
-
-            Text(dateSectionTitle)
-                .font(.title3.weight(.bold))
-                .foregroundStyle(Color(hex: 0x701A75).opacity(0.85))
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        Text(dateSectionTitle)
+            .font(AppFont.footnote.weight(.semibold))
+            .foregroundStyle(AppTheme.secondaryLabel)
+            .padding(.horizontal, AppSpacing.m)
+            .frame(minHeight: 28)
+            .glassSurface(cornerRadius: 14, shadow: false)
+            .frame(maxWidth: .infinity)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func scrollToBottom(proxy: ScrollViewProxy, animated: Bool = true) {

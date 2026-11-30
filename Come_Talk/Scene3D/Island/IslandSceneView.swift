@@ -27,6 +27,12 @@ struct IslandSceneView: UIViewRepresentable {
     var allowsBlockTaps: Bool = false
     /// 是否自動慢速自轉
     var autoRotate: Bool = false
+    /// 畫面不可見時暫停渲染與動畫（例如切到其他分頁）
+    var isPaused: Bool = false
+    /// 每秒影格數；裝飾小圖或登入頁可降到 30
+    var preferredFramesPerSecond: Int = 60
+    /// 反鋸齒；小畫面用 2x 即可
+    var antialiasingMode: SCNAntialiasingMode = .multisampling4X
     var onTapBlock: ((VoxelCoord) -> Void)?
     var onLongPressBlock: ((VoxelCoord) -> Void)?
 
@@ -41,8 +47,8 @@ struct IslandSceneView: UIViewRepresentable {
         view.isOpaque = false
         view.allowsCameraControl = false
         view.autoenablesDefaultLighting = false
-        view.antialiasingMode = .multisampling4X
-        view.preferredFramesPerSecond = 60
+        view.antialiasingMode = antialiasingMode
+        view.preferredFramesPerSecond = preferredFramesPerSecond
 
         let pan = UIPanGestureRecognizer(
             target: context.coordinator,
@@ -104,6 +110,10 @@ struct IslandSceneView: UIViewRepresentable {
         context.coordinator.tapGesture?.isEnabled = blockGesturesEnabled
         context.coordinator.longPressGesture?.isEnabled = blockGesturesEnabled
         context.coordinator.controller.setAutoRotationEnabled(autoRotate)
+
+        if let scene = uiView.scene, scene.isPaused != isPaused {
+            scene.isPaused = isPaused
+        }
 
         if context.coordinator.lastMood != mascotMood {
             context.coordinator.lastMood = mascotMood

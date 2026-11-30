@@ -5,6 +5,7 @@
 //  首頁裝飾物欄用的迷你 SceneKit 預覽。
 //
 
+import Metal
 import SceneKit
 import SwiftUI
 import UIKit
@@ -52,7 +53,7 @@ struct DecorationThumbnailSceneView: UIViewRepresentable {
         view.isOpaque = false
         view.allowsCameraControl = false
         view.autoenablesDefaultLighting = false
-        view.antialiasingMode = .multisampling4X
+        view.antialiasingMode = .multisampling2X
         view.preferredFramesPerSecond = 30
         view.isPlaying = true
         view.isUserInteractionEnabled = false
@@ -86,7 +87,7 @@ struct DecorationThumbnailSceneView: UIViewRepresentable {
     private static let compactYaw: Float = .pi / 4 // 45° 向右
     private static let spinActionKey = "thumbnailSpin"
 
-    private static func makeScene(kind: DecorationThumbnailKind) -> SCNScene {
+    static func makeScene(kind: DecorationThumbnailKind) -> SCNScene {
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
 
@@ -122,7 +123,7 @@ struct DecorationThumbnailSceneView: UIViewRepresentable {
         return scene
     }
 
-    private static func applyPresentation(
+    static func applyPresentation(
         to content: SCNNode?,
         isExpanded: Bool,
         animated: Bool
@@ -177,5 +178,33 @@ struct DecorationThumbnailSceneView: UIViewRepresentable {
         block.position = SCNVector3(0, 0.15, 0)
         block.scale = SCNVector3(0.55, 0.55, 0.55)
         return block
+    }
+}
+
+// MARK: - 靜態縮圖快取
+
+/// 未選取的裝飾物只顯示一次性渲染的截圖，不再各自開一個 SCNView 持續渲染。
+@MainActor
+enum DecorationThumbnailImageCache {
+    private static var images: [DecorationThumbnailKind: UIImage] = [:]
+
+    static func image(for kind: DecorationThumbnailKind, pointSize: CGFloat = 60) -> UIImage? {
+        if let cached = images[kind] { return cached }
+        guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+
+        let scene = DecorationThumbnailSceneView.makeScene(kind: kind)
+        let content = scene.rootNode.childNode(withName: "thumbnailContent", recursively: false)
+        DecorationThumbnailSceneView.applyPresentation(to: content, isExpanded: false, animated: false)
+
+        let renderer = SCNRenderer(device: device, options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = scene.rootNode.childNodes.first { $0.camera != nil }
+        let scale = UIScreen.main.scale
+        let side = pointSize * scale
+        let raw = renderer.snapshot(atTime: 0, with: CGSize(width: side, height: side), antialiasingMode: .multisampling4X)
+        guard let cgImage = raw.cgImage else { return nil }
+        let image = UIImage(cgImage: cgImage, scale: scale, orientation: .up)
+        images[kind] = image
+        return image
     }
 }

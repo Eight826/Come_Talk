@@ -21,9 +21,9 @@ struct ChatRecordingOverlayView: View {
             VStack(spacing: 32) {
                 waveformBars
 
-                Text("Listening...")
-                    .font(.title2.weight(.light))
-                    .foregroundStyle(AppTheme.onSurface)
+                Text("正在聆聽…")
+                    .font(AppFont.title2)
+                    .foregroundStyle(AppTheme.label)
                     .scaleEffect(pulse ? 1.1 : 1)
                     .opacity(pulse ? 0.8 : 1)
 
@@ -39,7 +39,8 @@ struct ChatRecordingOverlayView: View {
                         }
                         .scaleEffect(1.25)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(scale: 0.94))
+                .accessibilityLabel("停止錄音")
                 .padding(.top, 24)
             }
         }

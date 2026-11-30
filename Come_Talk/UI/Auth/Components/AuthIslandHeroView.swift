@@ -2,13 +2,15 @@
 //  AuthIslandHeroView.swift
 //  Come_Talk
 //
-//  登入頁中央主視覺 — 初始島與蛋；自動慢速自轉。
+//  登入頁主視覺 — 初始島與蛋，慢速自轉。
+//  小尺寸展示用 30fps + 2x 反鋸齒，降低耗電。
 //
 
+import SceneKit
 import SwiftUI
 
 struct AuthIslandHeroView: View {
-    var height: CGFloat = 280
+    var height: CGFloat = 220
 
     var body: some View {
         IslandSceneView(
@@ -22,7 +24,9 @@ struct AuthIslandHeroView: View {
             highlightBlocks: [],
             isMergeAnimationActive: false,
             allowsUserInteraction: false,
-            autoRotate: true
+            autoRotate: true,
+            preferredFramesPerSecond: 30,
+            antialiasingMode: .multisampling2X
         )
         .frame(height: height)
         .frame(maxWidth: .infinity)
@@ -33,7 +37,7 @@ struct AuthIslandHeroView: View {
 
 #Preview {
     ZStack {
-        AppTheme.surface.ignoresSafeArea()
+        AmbientOrbBackground()
         AuthIslandHeroView()
     }
 }

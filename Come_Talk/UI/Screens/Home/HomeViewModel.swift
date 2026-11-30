@@ -28,6 +28,21 @@ final class HomeViewModel {
         return "我的小島"
     }
 
+    /// 依時段問候，例如「晚安，小晴」
+    var greeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let base: String
+        switch hour {
+        case 5..<11: base = "早安"
+        case 11..<18: base = "午安"
+        default: base = "晚安"
+        }
+        if let displayName, !displayName.isEmpty {
+            return "\(base)，\(displayName)"
+        }
+        return base
+    }
+
     func loadHomeProfile(userId: String?) async {
         guard let userId else { return }
         await loadDisplayName(userId: userId)

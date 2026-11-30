@@ -2,7 +2,10 @@
 //  MainTabView.swift
 //  Come_Talk
 //
-//  App 根容器 — 五分頁切換與共用底部導覽列。
+//  App 根容器 — 五分頁與浮動導覽列。
+//  首頁／任務／歷史／個人第一次開啟後就保留，不會每次切換都重建
+//  （3D 島嶼與 Firestore 監聽不必重來）；看不到的分頁會暫停動畫與 3D 渲染。
+//  聊天每次進入都是新的對話，所以離開時釋放。
 //
 
 import SwiftUI
@@ -12,47 +15,66 @@ struct MainTabView: View {
     @Environment(IslandGrowthCoordinator.self) private var islandGrowth
 
     @State private var selectedTab: AppTab = .home
+    @State private var visitedTabs: Set<AppTab> = [.home]
 
     var body: some View {
-        tabContent
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
-                if selectedTab != .chat {
-                    TabBarView(selectedTab: $selectedTab)
-                        .padding(.bottom, 6)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+        ZStack {
+            ForEach(AppTab.persistentTabs, id: \.self) { tab in
+                if visitedTabs.contains(tab) {
+                    persistentContent(for: tab)
+                        .opacity(selectedTab == tab ? 1 : 0)
+                        .allowsHitTesting(selectedTab == tab)
+                        .accessibilityHidden(selectedTab != tab)
                 }
             }
-            .animation(.easeInOut(duration: 0.25), value: selectedTab)
-            .onChange(of: selectedTab) { previous, current in
-                if previous == .chat && current != .chat {
-                    islandGrowth.playMergeAnimationIfNeeded()
-                }
+
+            if selectedTab == .chat {
+                chatContent
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(1)
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if selectedTab != .chat {
+                TabBarView(selectedTab: $selectedTab)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(AppMotion.standard, value: selectedTab)
+        .onChange(of: selectedTab) { previous, current in
+            visitedTabs.insert(current)
+            if previous == .chat && current != .chat {
+                islandGrowth.playMergeAnimationIfNeeded()
+            }
+        }
     }
 
     @ViewBuilder
-    private var tabContent: some View {
-        switch selectedTab {
+    private func persistentContent(for tab: AppTab) -> some View {
+        let isActive = selectedTab == tab
+        switch tab {
         case .home:
-            HomeView()
+            HomeView(isActive: isActive) { selectedTab = .chat }
         case .tasks:
-            TasksView()
-        case .chat:
-            if let userId = session.userId {
-                ChatView(userId: userId) { _ in
-                    selectedTab = .home
-                }
-            } else {
-                ProgressView()
-                    .tint(AppTheme.primary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(AppTheme.surface)
-            }
+            TasksView(isActive: isActive) { selectedTab = .chat }
         case .history:
-            HistoryView()
+            HistoryView(isActive: isActive)
         case .profile:
-            ProfileView()
+            ProfileView(isActive: isActive)
+        case .chat:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private var chatContent: some View {
+        if let userId = session.userId {
+            ChatView(userId: userId) { _ in
+                selectedTab = .home
+            }
+        } else {
+            PreparingView()
         }
     }
 }
@@ -60,6 +82,7 @@ struct MainTabView: View {
 #Preview {
     MainTabView()
         .environment(SessionManager())
+        .environment(AppearanceManager())
         .environment(IslandGrowthCoordinator())
         .environment(IslandDecorationPlacementStore())
 }
