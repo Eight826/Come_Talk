@@ -40,7 +40,7 @@ iOS App（SwiftUI）
 
 | 操作 | 動作 | 權限 | 位置 |
 |------|------|------|------|
-| 註冊後建立 profile | `set` | 本人 + 欄位驗證 | `UserRepository.createRegistrationProfile` |
+| 註冊或 Email 登入後確保 profile 存在 | `get` 後 `set`（只含 email、authProvider）或 `update`（updatedAt） | 本人 + 欄位驗證 | `UserRepository.ensureProfileExists` |
 | OAuth 首次登入建立／更新 | `set`／`update` | 本人 + 欄位驗證 | `UserRepository.ensureOAuthProfile` |
 | 補完個人資料 | `update`（displayName, age, gender, reasonForUse） | 本人 + age 13–120 | `UserRepository.completeProfile` |
 | 更新最後登入 | `update`（updatedAt） | 本人 | `UserRepository.touchLastLogin` |
