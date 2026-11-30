@@ -70,3 +70,6 @@ ui-debug.log
 *.swo
 .idea/
 *.xcworkspace/xcuserdata/
+
+# 繳交用壓縮檔（scripts/package.sh 產生）
+dist/
