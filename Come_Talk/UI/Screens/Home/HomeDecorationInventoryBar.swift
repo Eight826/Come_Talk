@@ -18,10 +18,10 @@ struct HomeDecorationInventoryBar: View {
             HStack(spacing: AppSpacing.s) {
                 Text("裝飾物")
                     .font(AppFont.footnote.weight(.semibold))
-                    .foregroundStyle(AppTheme.label)
+                    .foregroundStyle(IslandStyle.ink)
                 Text(selectedKind != nil ? "點島上的格子放置，再點一次取消" : "點島上的裝飾收回，長按旋轉")
                     .font(AppFont.footnote)
-                    .foregroundStyle(selectedKind != nil ? AppTheme.accent : AppTheme.secondaryLabel)
+                    .foregroundStyle(selectedKind != nil ? IslandStyle.violet : IslandStyle.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -33,10 +33,10 @@ struct HomeDecorationInventoryBar: View {
             }
         }
         .padding(AppSpacing.m)
-        .glassSurface(cornerRadius: AppRadius.card)
+        .islandCard()
         .overlay {
             RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                .strokeBorder(AppTheme.primary.opacity(selectedKind != nil ? 0.35 : 0), lineWidth: 1.5)
+                .strokeBorder(IslandStyle.button.opacity(selectedKind != nil ? 0.35 : 0), lineWidth: 1.5)
         }
         .animation(AppMotion.standard, value: selectedKind)
         .sensoryFeedback(.selection, trigger: selectedKind)
@@ -68,7 +68,7 @@ struct HomeDecorationInventoryBar: View {
                 .frame(height: 56)
                 .overlay {
                     RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous)
-                        .strokeBorder(AppTheme.primary.opacity(isSelected ? 0.5 : 0), lineWidth: 1.5)
+                        .strokeBorder(IslandStyle.button.opacity(isSelected ? 0.5 : 0), lineWidth: 1.5)
                 }
                 .overlay(alignment: .topTrailing) {
                     Text("\(count)")
@@ -76,13 +76,13 @@ struct HomeDecorationInventoryBar: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .frame(minWidth: 20, minHeight: 20)
-                        .background(Capsule().fill(isEnabled ? AppTheme.primary : AppTheme.secondaryLabel.opacity(0.5)))
+                        .background(Capsule().fill(isEnabled ? IslandStyle.button : IslandStyle.muted.opacity(0.5)))
                         .offset(x: 4, y: -4)
                 }
 
                 Text(kind.title)
                     .font(AppFont.footnote.weight(isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.secondaryLabel)
+                    .foregroundStyle(isSelected ? IslandStyle.violet : IslandStyle.muted)
             }
             .frame(maxWidth: .infinity)
         }

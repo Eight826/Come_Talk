@@ -14,7 +14,7 @@ struct ChatTypingIndicatorView: View {
             LoadingDots()
                 .padding(.horizontal, 16)
                 .frame(height: 40)
-                .glassSurface(cornerRadius: 20, shadow: false)
+                .islandCard(radius: 20)
             Spacer(minLength: 0)
         }
         .accessibilityElement()

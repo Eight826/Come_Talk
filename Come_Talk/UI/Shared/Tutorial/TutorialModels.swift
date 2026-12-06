@@ -35,7 +35,7 @@ enum TutorialPage: String, CaseIterable {
                 TutorialStep(target: .homeDecorations, title: "布置你的小島",
                              message: "先點一個裝飾，再點島上的格子放置；點已放好的可以收回，長按可以旋轉。"),
                 TutorialStep(target: .chatOrb, title: "想說話時，點這裡",
-                             message: "中間的光球隨時帶你去找 \(AppTheme.assistantName)。聊天時導覽列會收起，讓你專心說。", cornerRadius: 40)
+                             message: "點下方的「聊天」就能找到 \(AppTheme.assistantName)。聊天時導覽列會收起，讓你專心說。", cornerRadius: 14)
             ]
         case .tasks:
             [

@@ -38,11 +38,6 @@ struct HomeView: View {
         viewModel.timeOfDay == .night || colorScheme == .dark
     }
 
-    private var backgroundPalette: AmbientOrbBackground.Palette {
-        if isNight { return .night }
-        return isHatched ? .standard : .dreamy
-    }
-
     private var decorationInventory: IslandDecorationInventory {
         let unlocked = decorationStore.unlockedInventory(
             sessionCount: islandGrowth.scenerySessionCount,
@@ -57,10 +52,26 @@ struct HomeView: View {
         @Bindable var decorationStore = decorationStore
 
         ZStack {
-            AmbientOrbBackground(palette: backgroundPalette, isActive: isActive)
-
-            if isNight {
-                StaticStarField()
+            LinearGradient(
+                colors: isNight
+                    ? [Color(hex: 0x171932), Color(hex: 0x464780), Color(hex: 0x201E37)]
+                    : [Color(hex: 0xDFE9FF), Color(hex: 0xC0CAFA), Color(hex: 0xEAE7FA)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            .overlay {
+                GeometryReader { proxy in
+                    Image(isNight ? "IslandSkyNight" : "IslandSkyDay")
+                        .resizable()
+                        .frame(width: proxy.size.width, height: proxy.size.height * 0.50)
+                        .mask(LinearGradient(
+                            colors: [.clear, .black, .black, .black, .clear],
+                            startPoint: .top, endPoint: .bottom
+                        ))
+                        .offset(y: proxy.size.height * 0.21)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
 
             if isHatched && isActive {
@@ -69,6 +80,7 @@ struct HomeView: View {
 
             VStack(spacing: AppSpacing.m + 2) {
                 headerRow
+                    .environment(\.colorScheme, isNight ? .dark : .light)
 
                 levelCard
                     .tutorialTarget(.homeLevel)
@@ -88,7 +100,7 @@ struct HomeView: View {
                 .overlay(alignment: .topTrailing) {
                     if decorationStore.selectedKind == nil {
                         mascotBubble
-                            .padding(.top, AppSpacing.xl)
+                            .padding(.top, AppSpacing.s)
                             .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .bottomLeading)))
                     }
                 }
@@ -153,10 +165,10 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.greeting)
                     .font(AppFont.subheadline)
-                    .foregroundStyle(AppTheme.secondaryLabel)
+                    .foregroundStyle(IslandStyle.muted)
                 Text(viewModel.islandTitle)
                     .font(AppFont.largeTitle)
-                    .foregroundStyle(AppTheme.label)
+                    .foregroundStyle(IslandStyle.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
@@ -169,11 +181,11 @@ struct HomeView: View {
                     .foregroundStyle(Color(hex: 0xFB923C))
                 Text("\(viewModel.streakDays) 天")
                     .font(AppFont.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(AppTheme.label)
+                    .foregroundStyle(IslandStyle.ink)
             }
             .padding(.horizontal, 14)
             .frame(height: 36)
-            .glassSurface(cornerRadius: 18, shadow: false)
+            .islandCard(radius: 18)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("連續 \(viewModel.streakDays) 天")
         }
@@ -182,27 +194,46 @@ struct HomeView: View {
     // MARK: - 等級卡
 
     private var levelCard: some View {
-        HStack(spacing: AppSpacing.m + 2) {
-            ProgressRing(progress: growthProgress.fraction, lineWidth: 6, label: "\(growthProgress.level)")
+        HStack(spacing: 12) {
+            Image("IslandSprout")
+                .resizable().scaledToFit()
                 .frame(width: 48, height: 48)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("等級 \(growthProgress.level)")
-                    .font(AppFont.headline)
-                    .foregroundStyle(AppTheme.label)
-                Text("再 \(growthProgress.xpToNextLevel) XP 升級，統整和任務都會加經驗")
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppTheme.secondaryLabel)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                .accessibilityHidden(true)
+            VStack(spacing: 6) {
+                HStack {
+                    Text("小島等級 \(growthProgress.level)").font(.subheadline.bold())
+                    Spacer(minLength: 4)
+                    Text("再 \(growthProgress.xpToNextLevel) XP 升級")
+                        .foregroundStyle(IslandStyle.violet)
+                }
+                HStack(spacing: 2) {
+                    ForEach(0..<10, id: \.self) { index in
+                        GeometryReader { proxy in
+                            let fill = min(1, max(0, growthProgress.fraction * 10 - Double(index)))
+                            IslandStyle.lilac.overlay(alignment: .leading) {
+                                IslandStyle.violet.frame(width: proxy.size.width * CGFloat(fill))
+                            }
+                        }
+                    }
+                }
+                .frame(height: 8)
+                .clipShape(RoundedRectangle(cornerRadius: 2))
+                HStack {
+                    Text("完成任務或統整對話可獲得 XP")
+                        .foregroundStyle(IslandStyle.muted)
+                    Spacer(minLength: 4)
+                    Text("\(Int(growthProgress.fraction * 100))%")
+                        .foregroundStyle(IslandStyle.violet)
+                }
             }
-            Spacer(minLength: 0)
-            Text("\(Int(growthProgress.fraction * 100))%")
-                .font(AppFont.footnote.weight(.semibold).monospacedDigit())
-                .foregroundStyle(AppTheme.accent)
+            .font(.caption)
+            .foregroundStyle(IslandStyle.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
         }
-        .padding(.horizontal, AppSpacing.l)
-        .frame(height: 72)
-        .glassSurface(cornerRadius: AppRadius.card)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .islandCard()
         .accessibilityElement(children: .combine)
     }
 
@@ -212,16 +243,12 @@ struct HomeView: View {
         Button { onSelectTab(.chat) } label: {
             Text(bubbleText)
                 .font(AppFont.footnote.weight(.medium))
-                .foregroundStyle(AppTheme.label)
+                .foregroundStyle(IslandStyle.ink)
                 .padding(.horizontal, AppSpacing.m)
                 .padding(.vertical, AppSpacing.s)
                 .background {
                     UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 4, bottomTrailingRadius: 16, topTrailingRadius: 16, style: .continuous)
-                        .fill(.ultraThinMaterial)
-                        .overlay(
-                            UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 4, bottomTrailingRadius: 16, topTrailingRadius: 16, style: .continuous)
-                                .fill(Color(light: 0xFFFFFF, dark: 0x24203C, lightAlpha: 0.5, darkAlpha: 0.45))
-                        )
+                        .fill(IslandStyle.paper.opacity(0.94))
                 }
                 .frame(minHeight: AppSpacing.minTouch)
         }
@@ -243,12 +270,10 @@ struct HomeView: View {
                       detail: tasksViewModel.hasCheckedInToday ? "已打卡" : "去打卡",
                       highlight: !tasksViewModel.hasCheckedInToday,
                       tab: .tasks) {
-                let mood = tasksViewModel.todayCheckinMood ?? .happy
-                Image(systemName: tasksViewModel.hasCheckedInToday ? mood.systemImageName : "face.smiling")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(mood.tint)
+                Image((tasksViewModel.todayCheckinMood ?? .normal).ariaArtwork)
+                    .resizable().scaledToFit()
                     .frame(width: 28, height: 28)
-                    .background(Circle().fill(mood.tint.opacity(0.15)))
+                    .accessibilityHidden(true)
             }
             todayTile(title: "每日任務",
                       detail: completion.total > 0 ? "\(completion.done) / \(completion.total) 完成" : "載入中",
@@ -263,9 +288,9 @@ struct HomeView: View {
                       tab: .history) {
                 Image(systemName: "clock.fill")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AppTheme.tertiary)
+                    .foregroundStyle(IslandStyle.violet)
                     .frame(width: 28, height: 28)
-                    .background(Circle().fill(AppTheme.tertiary.opacity(0.14)))
+                    .background(Circle().fill(IslandStyle.lilac))
             }
         }
     }
@@ -283,15 +308,15 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .font(AppFont.subheadline.weight(.semibold))
-                        .foregroundStyle(AppTheme.label)
+                        .foregroundStyle(IslandStyle.ink)
                     Text(detail)
                         .font(.caption.weight(highlight ? .semibold : .regular))
-                        .foregroundStyle(highlight ? AppTheme.accent : AppTheme.secondaryLabel)
+                        .foregroundStyle(highlight ? IslandStyle.violet : IslandStyle.muted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(AppSpacing.m)
-            .glassSurface(cornerRadius: 20, shadow: false)
+            .islandCard()
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle(scale: 0.96))
@@ -329,28 +354,6 @@ struct HomeView: View {
         .presentationDetents([.medium])
     }
     #endif
-}
-
-// MARK: - 夜晚星點（靜態，只畫一次）
-
-private struct StaticStarField: View {
-    var body: some View {
-        Canvas { context, size in
-            for index in 0..<36 {
-                let x = CGFloat((index * 73 + 11) % max(Int(size.width), 1))
-                let y = CGFloat((index * 47 + 7) % max(Int(size.height * 0.55), 1))
-                let radius = CGFloat((index % 3) + 1) * 0.8
-                let opacity = Double((index % 5) + 3) / 9.0
-                context.fill(
-                    Path(ellipseIn: CGRect(x: x, y: y, width: radius, height: radius)),
-                    with: .color(.white.opacity(opacity))
-                )
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
 }
 
 #Preview("首頁 — 未孵化") {

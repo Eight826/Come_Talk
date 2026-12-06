@@ -1,10 +1,3 @@
-//
-//  TabBarView.swift
-//  Come_Talk
-//
-//  底部浮動玻璃導覽列（高 64pt，選中的分頁有主色膠囊）。
-//
-
 import SwiftUI
 
 struct TabBarView: View {
@@ -15,50 +8,37 @@ struct TabBarView: View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 if tab == .chat {
-                    Color.clear.frame(width: 76)
+                    chatButton
+                        .tutorialTarget(.chatOrb)
                 } else {
                     item(tab)
                 }
             }
         }
-        .padding(.horizontal, 6)
-        .frame(height: 64)
-        .glassSurface(cornerRadius: 32)
-        .overlay(alignment: .top) {
-            chatOrb
-                .tutorialTarget(.chatOrb)
-                .offset(y: -22)
-        }
+        .padding(.horizontal, 12)
+        .frame(height: 66)
+        .background(IslandStyle.paper.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Divider() }
         .sensoryFeedback(.selection, trigger: selectedTab)
-        // 預留光球凸出的高度，內容才不會被擋住
-        .padding(.top, 24)
-        .padding(.horizontal, AppSpacing.page)
-        .padding(.bottom, 4)
     }
 
-    /// 中間凸起的光球：隨時一鍵進入聊天
-    private var chatOrb: some View {
+    private var chatButton: some View {
         Button {
             selectedTab = .chat
         } label: {
-            Image(systemName: "ellipsis.bubble.fill")
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 64, height: 64)
-                .background {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [AppTheme.primaryContainer, AppTheme.primary, AppTheme.tertiary],
-                                center: UnitPoint(x: 0.35, y: 0.28),
-                                startRadius: 0,
-                                endRadius: 46
-                            )
-                        )
-                        .overlay(Circle().strokeBorder(.white.opacity(0.85), lineWidth: 3))
-                        .shadow(color: AppTheme.primary.opacity(0.35), radius: 13, y: 12)
-                }
-                .contentShape(Circle())
+            HStack(spacing: 5) {
+                Image("IslandChat")
+                    .resizable().scaledToFit()
+                    .frame(width: 23, height: 23)
+                Text("聊天").font(.subheadline.bold())
+            }
+            .foregroundStyle(.white)
+            .frame(minWidth: 84, minHeight: 44)
+            .background {
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(IslandStyle.button)
+                    .shadow(color: Color(hex: 0x422C7E), radius: 0, y: 3)
+            }
         }
         .buttonStyle(PressableButtonStyle(scale: 0.92))
         .accessibilityLabel("和 \(AppTheme.assistantName) 聊天")
@@ -76,16 +56,17 @@ struct TabBarView: View {
                 Text(tab.title)
                     .font(.system(size: 10, weight: isActive ? .semibold : .medium))
             }
-            .foregroundStyle(isActive ? AppTheme.accent : AppTheme.secondaryLabel)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background {
+            .foregroundStyle(isActive ? IslandStyle.violet : IslandStyle.muted)
+            .frame(maxWidth: .infinity, minHeight: 66)
+            .overlay(alignment: .top) {
                 if isActive {
                     Capsule()
-                        .fill(AppTheme.primary.opacity(0.12))
+                        .fill(IslandStyle.violet)
+                        .frame(width: 29, height: 3)
                         .matchedGeometryEffect(id: "pill", in: pill)
                 }
             }
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle(scale: 0.94))
         .accessibilityLabel(tab.title)
