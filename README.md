@@ -55,6 +55,16 @@
 | mocha | 12.0.3 |
 | 管理後台 Firebase JS SDK（CDN） | 12.6.0 |
 
+## 試用 App（TestFlight）
+
+App 透過 Apple TestFlight 發佈，不需要自己編譯：
+
+1. 在 iPhone 安裝 [TestFlight](https://apps.apple.com/app/testflight/id899247664)
+2. 開啟邀請連結：<TESTFLIGHT_PUBLIC_LINK>
+3. 安裝 Come Talk 後，用測試帳號登入：`<TEST_ACCOUNT_EMAIL>` / `<TEST_ACCOUNT_PASSWORD>`
+
+下方「快速開始」是給開發者自行編譯用的。
+
 ## 快速開始
 
 ### 1. 放置 `GoogleService-Info.plist`
@@ -158,12 +168,11 @@ Come_Talk/                 ← repo 根目錄
 
 ## 團隊分工
 
-| 成員 | 學號 | 負責項目 |
-|------|------|----------|
-|  |  |  |
-|  |  |  |
-|  |  |  |
-|  |  |  |
+| 成員 | 學號 | 負責項目 | 分工比例 |
+|------|------|----------|----------|
+| William Lu | 4112056015 | iOS App 開發、Firebase 後端、規格書、簡報、README、發佈與打包 | `<比例>` |
+| 張哲維 | 4112056012 | 安全性分析、效能分析 | `<比例>` |
+| 楊珽鈞 | 4112056007 | App UI/UX 設計與改進 | `<比例>` |
 
 ## Git 紀錄
 

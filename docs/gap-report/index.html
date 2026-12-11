@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>期末交付缺口與分工</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm 14mm 13mm; }
+  :root {
+    --ink: #1c2430; --muted: #5d6b7a; --line: #dde4ec; --soft: #f4f7fa;
+    --done: #1f8a5b; --done-bg: #e5f5ec;
+    --part: #a86a00; --part-bg: #fff3dc;
+    --miss: #c2353a; --miss-bg: #fde8e8;
+    --a: #3d6fd6; --a-bg: #e8effc;
+    --b: #8a4fc9; --b-bg: #f2eafb;
+    --me: #0f8a8a; --me-bg: #e2f4f4;
+    --accent: #2f7fb8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  body {
+    font-family: "PingFang TC", "Heiti TC", "Noto Sans TC", sans-serif;
+    color: var(--ink); font-size: 10.2pt; line-height: 1.55;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  h1 { font-size: 21pt; margin: 0 0 2mm; letter-spacing: .5px; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--ink); }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; }
+  p { margin: 1.2mm 0; }
+  .sub { color: var(--muted); font-size: 9.5pt; }
+  .page-break { break-before: page; }
+  .avoid { break-inside: avoid; }
+
+  .hero { display: grid; grid-template-columns: 1fr auto; gap: 6mm; align-items: end; padding-bottom: 4mm; border-bottom: 1px solid var(--line); }
+  .stats { display: flex; gap: 3mm; }
+  .stat { text-align: center; padding: 2.5mm 4mm; border-radius: 3mm; min-width: 21mm; }
+  .stat b { display: block; font-size: 18pt; line-height: 1.1; }
+  .stat span { font-size: 8.5pt; }
+  .s-done { background: var(--done-bg); color: var(--done); }
+  .s-part { background: var(--part-bg); color: var(--part); }
+  .s-miss { background: var(--miss-bg); color: var(--miss); }
+
+  .tag { display: inline-block; font-size: 8pt; font-weight: 600; padding: .3mm 2mm; border-radius: 10mm; white-space: nowrap; }
+  .t-done { background: var(--done-bg); color: var(--done); }
+  .t-part { background: var(--part-bg); color: var(--part); }
+  .t-miss { background: var(--miss-bg); color: var(--miss); }
+  .t-a { background: var(--a-bg); color: var(--a); }
+  .t-b { background: var(--b-bg); color: var(--b); }
+  .t-me { background: var(--me-bg); color: var(--me); }
+  .t-new { background: var(--ink); color: #fff; }
+  .nomac { background: #eef1f4; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 9.3pt; }
+  th, td { text-align: left; vertical-align: top; padding: 1.8mm 2mm; border-bottom: 1px solid var(--line); }
+  th { background: var(--soft); font-size: 8.8pt; color: var(--muted); font-weight: 600; }
+  td.no { font-weight: 700; white-space: nowrap; color: var(--accent); }
+  ul { margin: 1mm 0; padding-left: 5mm; }
+  li { margin: .6mm 0; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 8.6pt; background: var(--soft); padding: 0 1mm; border-radius: 1mm; }
+
+  .callout { border-left: 3px solid var(--accent); background: var(--soft); padding: 2.5mm 3.5mm; margin: 3mm 0; border-radius: 0 2mm 2mm 0; }
+  .callout.warn { border-color: var(--miss); background: #fff6f6; }
+
+  .finding { display: grid; grid-template-columns: 7mm 1fr; gap: 2mm; padding: 2mm 0; border-bottom: 1px dashed var(--line); }
+  .finding .n { font-weight: 700; color: var(--miss); font-size: 11pt; }
+  .finding.fix .n { color: var(--done); }
+
+  .people { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; }
+  .card { border: 1px solid var(--line); border-radius: 3mm; padding: 3mm; break-inside: avoid; }
+  .card h3 { margin-top: 0; display: flex; align-items: center; gap: 2mm; }
+  .card .role { font-size: 8.8pt; color: var(--muted); margin-bottom: 1.5mm; }
+  .card.a { border-top: 4px solid var(--a); }
+  .card.b { border-top: 4px solid var(--b); }
+  .card.me { border-top: 4px solid var(--me); }
+  .check { list-style: none; padding-left: 0; }
+  .check li { padding-left: 5mm; position: relative; font-size: 9.1pt; }
+  .check li::before { content: ""; position: absolute; left: 0; top: 1.6mm; width: 2.6mm; height: 2.6mm; border: 1.2px solid var(--muted); border-radius: .6mm; }
+
+  .tree { font-family: "SF Mono", Menlo, monospace; font-size: 8.8pt; background: var(--soft); padding: 3mm 4mm; border-radius: 2mm; line-height: 1.7; }
+  .tree .c { color: var(--muted); font-family: "PingFang TC", sans-serif; }
+
+  .flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+  .step { background: var(--soft); border-radius: 2.5mm; padding: 3mm; }
+  .step b { color: var(--accent); }
+  footer { margin-top: 6mm; color: var(--muted); font-size: 8.4pt; border-top: 1px solid var(--line); padding-top: 2mm; }
+</style>
+</head>
+<body>
+
+<!-- ───────── 第 1 頁：總覽 ───────── -->
+<div class="hero">
+  <div>
+    <div class="sub">Come Talk · 期末專案 · Mode B（自由選用技術棧：SwiftUI + Firebase BaaS）</div>
+    <h1>期末交付缺口與分工</h1>
+    <div class="sub">依老師《期末專案交付文件與成果簡報規範指南》Mode B 逐項對照 repo 現況（2026-12-01，commit <code>3ea8e31</code>）</div>
+  </div>
+  <div class="stats">
+    <div class="stat s-done"><b>3</b><span>已完成</span></div>
+    <div class="stat s-part"><b>4</b><span>部分完成</span></div>
+    <div class="stat s-miss"><b>2</b><span>還沒開始</span></div>
+  </div>
+</div>
+
+<div class="callout">
+  <b>一句話：</b>程式碼（05、06）和資料庫檔（03）已經達標；缺的是<b>文件轉 PDF、截圖、簡報、測試帳密與網址、打包格式</b>。安全與效能報告由張哲維負責，App 的 UI/UX 改進由楊珽鈞負責，其餘由 William 負責。
+</div>
+
+<h2>一眼看懂：8 個交付物 + 打包</h2>
+<table>
+  <tr><th style="width:9%">編號</th><th style="width:24%">老師要的檔案</th><th style="width:11%">狀態</th><th>還缺什麼</th><th style="width:12%">負責</th></tr>
+  <tr><td class="no">01</td><td>系統與資料庫設計規格書 .pdf</td><td><span class="tag t-part">部分完成</span></td>
+      <td><code>docs/SPEC.md</code> 已有 WBS、架構圖、雲端拓撲、10 實體結構圖與一致性策略；缺：填 <code>[待補]</code>（組別、組員、區域、後台網址）、轉成 PDF</td><td><span class="tag t-me">William</span></td></tr>
+  <tr><td class="no">02</td><td>api_doc.md</td><td><span class="tag t-done">已完成</span></td>
+      <td>已含 Bearer 標頭、Payload、200/400/401/403/404 範例；交件前再核對一次即可</td><td><span class="tag t-a">張哲維</span></td></tr>
+  <tr><td class="no">03</td><td>db_seed_and_rules/</td><td><span class="tag t-done">已完成</span></td>
+      <td><code>seed.json</code>、<code>firestore.rules</code>、<code>firestore.indexes.json</code> 都有，規則非全開</td><td>—</td></tr>
+  <tr><td class="no">04</td><td>查詢優化與安全防禦驗證報告 .pdf</td><td><span class="tag t-miss">還沒開始</span></td>
+      <td>索引前後效能對比截圖、401/403 被攔截截圖、防注入與密碼雜湊說明、規則測試通過截圖，整理成 PDF</td><td><span class="tag t-a">張哲維</span> <span class="tag t-me">William</span></td></tr>
+  <tr><td class="no">05</td><td>frontend_app/</td><td><span class="tag t-done">已完成</span></td>
+      <td>本地快取、表單防呆、每頁 20 筆分頁、即時監聽、依賴清單（Package.resolved）都有</td><td>—</td></tr>
+  <tr><td class="no">06</td><td>backend_server/</td><td><span class="tag t-part">部分完成</span></td>
+      <td>程式都有（規則、交易、腳本、後台）；缺一段文字說明 BaaS 如何對應老師列的 CORS／JWT 過濾器／交易鎖</td><td><span class="tag t-a">張哲維</span></td></tr>
+  <tr><td class="no">07</td><td>README.md</td><td><span class="tag t-part">部分完成</span></td>
+      <td>版本、指令、範本都有；缺：公開測試網址、<b>管理員</b>與<b>一般使用者</b>兩組帳密、分工比例、Git 紀錄截圖</td><td><span class="tag t-me">William</span></td></tr>
+  <tr><td class="no">08</td><td>期末成果發表簡報 .pptx</td><td><span class="tag t-miss">還沒開始</span></td>
+      <td>10～15 頁、8 大章節、Live Demo 腳本，另存一份 PDF 備用</td><td><span class="tag t-me">William</span></td></tr>
+  <tr><td class="no">ZIP</td><td>組別_專案名稱_期末專案.zip</td><td><span class="tag t-part">部分完成</span></td>
+      <td>已排除金鑰、node_modules、log（<code>scripts/package.sh</code>）；缺：目錄要改成 01～08 編號結構與規定檔名</td><td><span class="tag t-me">William</span></td></tr>
+</table>
+
+<!-- ───────── 第 2 頁：比原清單多出的缺口 ───────── -->
+<h2 class="page-break">核對原本那份清單：哪些要更正、哪些漏掉了</h2>
+<p class="sub">重新讀過老師的規範頁（檔案結構、四大交付、簡報 8 章、教師收件檢核表）並對照 repo 後的結果。</p>
+
+<h3>已經不缺了（原清單要更正）</h3>
+<div class="finding fix"><div class="n">✓</div><div><b>01 的 WBS、10 實體結構圖、雲端拓撲</b>：已寫進 <code>docs/SPEC.md</code>（mermaid 圖），現在只差補空格和轉 PDF。</div></div>
+<div class="finding fix"><div class="n">✓</div><div><b>打包時刪除敏感檔</b>：<code>scripts/package.sh</code> 只打包已 commit 檔案，並會掃描壓縮檔，出現金鑰、node_modules、log 就直接失敗。</div></div>
+<div class="finding fix"><div class="n">✓</div><div><b>「老師要在自己電腦跑 App」</b>：不需要，App 改用 TestFlight 發佈，壓縮檔只供檢查原始碼。</div></div>
+
+<h3>原清單漏掉的缺口 <span class="tag t-new">新發現 7 項</span></h3>
+<div class="finding"><div class="n">1</div><div><b>壓縮檔的目錄結構有規定。</b>老師要求根目錄依序是 <code>01_…pdf</code>、<code>02_api_doc.md</code>、<code>03_db_seed_and_rules/</code>、<code>04_…pdf</code>、<code>05_frontend_app/</code>、<code>06_backend_server/</code>、<code>07_README.md</code>、<code>08_…pptx</code>，檔名 <code>組別_專案名稱_期末專案.zip</code>，小於 50 MB，UTF-8。現在的打包是照 repo 原樣，要改。</div></div>
+<div class="finding"><div class="n">2</div><div><b>測試帳密要兩組。</b>規範寫明「管理員測試帳密」與「一般使用者測試帳密」各一組，README 目前兩組都是佔位文字。</div></div>
+<div class="finding"><div class="n">3</div><div><b>Git 紀錄只有一個作者。</b>19 個 commit 全部是同一人，老師要「協作佐證」。組員的文件、截圖、簡報應由他們自己 commit（GitHub 網頁上傳也算），分工比例才有紀錄支撐。</div></div>
+<div class="finding"><div class="n">4</div><div><b>06 後端要說明 BaaS 對應。</b>老師列了 CORS、JWT 驗證過濾器、交易鎖。我們是 Firebase：ID Token 驗證 + Security Rules 取代過濾器、<code>runTransaction</code> 取代 @Transactional（領取獎勵防重複領）、沒有自建 API 所以不需要 CORS。這段要寫進 01 或 04，不然評審會以為漏做。</div></div>
+<div class="finding"><div class="n">5</div><div><b>簡報要 8 大章節 + 封面 QR Code。</b>包含「開發甘特圖、遭遇困難與解決方案」這一章，以及封面放測試網址（TestFlight 邀請連結）的 QR Code；格式是 <code>.pptx</code>，另存 PDF 備用。</div></div>
+<div class="finding"><div class="n">6</div><div><b>公開測試網址有兩個。</b>App 用 TestFlight 公開連結；管理後台目前只能在 localhost 開，需要部署到 Firebase Hosting 才算「雲端網址」（<code>firebase.json</code> 還沒有 hosting 設定）。TestFlight 公開連結要先過 Apple 的 Beta App Review（通常 1～2 天），請預留時間。</div></div>
+<div class="finding"><div class="n">7</div><div><b>Live Demo 第 ③ 部「雙向」還不完整。</b>老師的劇本是 ① 跨平台即時同步 ② 防呆與權限實測 ③ 即時狀態雙向收發。目前只有「後台 → App」單向；「App → 後台」（例如後台即時看到打卡或任務完成數）還沒有。可以用 AI 聊天即時回覆頂替，或加一個後台統計區塊（需改規則）。</div></div>
+
+<!-- ───────── 第 3 頁：逐項細節 ───────── -->
+<h2 class="page-break">逐項對照老師要求</h2>
+<table>
+  <tr><th style="width:9%">編號</th><th style="width:38%">老師要求（Mode B）</th><th>我們的對應／缺口</th></tr>
+  <tr class="avoid"><td class="no">01</td><td>專案概述與 WBS；三層架構圖與雲端拓撲；NoSQL 須畫 ≥10 實體的 Collection/Document 結構圖並說明一致性策略</td>
+      <td>SPEC.md 第 1～6 章都有。<span class="tag t-miss">缺</span> 組別／組員／Firestore 區域／後台網址；mermaid 圖要渲染成圖片再輸出 PDF</td></tr>
+  <tr class="avoid"><td class="no">02</td><td>端點路徑、認證標頭、Payload、200/201/400/401/403/404 範例</td>
+      <td><span class="tag t-done">齊</span> Firestore REST 路徑 + <code>Authorization: Bearer</code> + App Check 標頭，錯誤碼表完整</td></tr>
+  <tr class="avoid"><td class="no">03</td><td>JSON 種子資料 + 安全規則檔；不可把讀寫全設 true</td>
+      <td><span class="tag t-done">齊</span> <code>firebase/seed/seed.json</code>、<code>firestore.rules</code>（逐集合驗證身分、欄位型別與長度）</td></tr>
+  <tr class="avoid"><td class="no">04</td><td>高頻查詢索引語法 + 建索引前後效能對比截圖；防注入與密碼雜湊說明；401/403 攔截截圖</td>
+      <td>索引語法在 <code>firestore.indexes.json</code>；比較腳本 <code>npm run explain</code> 已寫好。<span class="tag t-miss">缺</span> 對正式專案實跑的截圖、Postman 不帶 Token 被拒截圖、說明文字（Firestore 無查詢字串拼接→無注入面；Firebase Auth 以 scrypt 雜湊密碼）、PDF</td></tr>
+  <tr class="avoid"><td class="no">05</td><td>本地持久化快取；表單防呆；分頁加載；即時同步；依賴清單</td>
+      <td><span class="tag t-done">齊</span> Firestore 離線快取 + UserDefaults；註冊密碼強度與個人資料逐步驗證；歷史頁每頁 20 筆游標分頁；任務與聊天 <code>addSnapshotListener</code>；<code>Package.resolved</code></td></tr>
+  <tr class="avoid"><td class="no">06</td><td>分層架構；CORS 與 JWT 驗證；併發交易鎖</td>
+      <td>View → ViewModel → Repository 分層；<code>TaskRepository</code> 用 <code>runTransaction</code> 防重複領取。<span class="tag t-part">缺說明</span> BaaS 對應關係（見上頁第 4 點）</td></tr>
+  <tr class="avoid"><td class="no">07</td><td>環境版本；啟動指令；設定檔範本；雲端測試網址；管理員 + 一般使用者帳密；分工比例；Commit 截圖</td>
+      <td>前三項齊（含 <code>GoogleService-Info.plist.example</code>）。<span class="tag t-miss">缺</span> TestFlight 連結、後台雲端網址、兩組真實帳密、分工表（目前空白）、最新 Git 截圖</td></tr>
+  <tr class="avoid"><td class="no">08</td><td>10～15 頁、8～10 分鐘；技術選型理由、架構圖、10 實體模型、安全效能數據、Demo 腳本</td>
+      <td><span class="tag t-miss">缺</span> 全部。素材大多可從 SPEC.md 與 04 報告直接搬</td></tr>
+  <tr class="avoid"><td class="no">ZIP</td><td>單一 zip、規定檔名、&lt;50 MB、不含 build／node_modules／真實金鑰</td>
+      <td>排除項目已自動檢查。<span class="tag t-miss">缺</span> 01～08 目錄重組、檔名、PDF／PPTX 放入</td></tr>
+</table>
+
+<h3>壓縮檔應該長這樣</h3>
+<div class="tree avoid">
+組別_ComeTalk_期末專案.zip<br>
+├─ 01_系統與資料庫設計規格書.pdf　<span class="c">← SPEC.md 轉出（William）</span><br>
+├─ 02_api_doc.md　<span class="c">← docs/api_doc.md</span><br>
+├─ 03_db_seed_and_rules/　<span class="c">← seed.json、firestore.rules、firestore.indexes.json</span><br>
+├─ 04_查詢優化與安全防禦驗證報告.pdf　<span class="c">← 張哲維</span><br>
+├─ 05_frontend_app/　<span class="c">← Come_Talk/、Come_Talk.xcodeproj、admin/（管理後台網頁）</span><br>
+├─ 06_backend_server/　<span class="c">← firebase/（規則測試、種子與管理腳本、package.json）</span><br>
+├─ 07_README.md<br>
+└─ 08_期末成果發表簡報.pptx　<span class="c">← William（另附 PDF）</span>
+</div>
+
+<!-- ───────── 第 4 頁：分工 ───────── -->
+<h2 class="page-break">誰做什麼</h2>
+<p class="sub">張哲維負責安全性與效能分析；楊珽鈞負責 App 的 UI/UX 改進；其餘由 William 負責。張哲維、楊珽鈞沒有 Mac，他們的項目都能在 Windows 完成，需要編譯 App 或用到金鑰的步驟一律由 William 做。</p>
+
+<div class="people">
+  <div class="card a">
+    <h3><span class="tag t-a">張哲維</span> 安全性・效能分析</h3>
+    <div class="role">負責 04 報告、06 說明、02 核對</div>
+    <ul class="check">
+      <li>Postman 對 Firestore REST API 送「不帶 Token」與「帶別人 UID」兩種請求，截下 401／403</li>
+      <li>Windows 安裝 Node 20 + JDK，跑 <code>npm run test:rules</code>，截 29 個測試全過</li>
+      <li>寫防注入、密碼雜湊（Firebase Auth scrypt）、Security Rules 說明</li>
+      <li>寫 BaaS 對應表：ID Token＝JWT 驗證、Rules＝過濾器、runTransaction＝交易鎖、無自建 API 故無 CORS</li>
+      <li>拿到 William 給的 explain 截圖後，做「建索引前後」紅綠對比</li>
+      <li>整合成 <code>04_…報告.pdf</code>，放進 <code>deliverables/</code></li>
+      <li>交件前核對 api_doc.md 與規則是否一致</li>
+      <li>自己 commit 進 repo</li>
+    </ul>
+  </div>
+  <div class="card b">
+    <h3><span class="tag t-b">楊珽鈞</span> App UI/UX</h3>
+    <div class="role">負責 App 介面與使用體驗的改進</div>
+    <ul class="check">
+      <li>用 TestFlight（或 William 給的截圖）逐頁走過登入、首頁、任務、聊天、歷史、個人與教學導覽</li>
+      <li>列出要改進的地方（問題、畫面截圖、建議做法），依優先順序排好</li>
+      <li>畫改進後的設計稿（Figma 等工具即可）</li>
+      <li>要直接改 SwiftUI 程式也可以，但 Windows 無法編譯，改完交給 William 在 Mac 上編譯驗證</li>
+      <li>整理改版前後對照截圖，給簡報「UI/UX 設計」頁使用</li>
+      <li>自己 commit 進 repo（設計稿、改進清單）</li>
+    </ul>
+  </div>
+  <div class="card me">
+    <h3><span class="tag t-me">William</span> App・文件・發佈・打包</h3>
+    <div class="role">其餘全部，包含需要 Mac 或金鑰的部分</div>
+    <ul class="check">
+      <li>上傳 TestFlight、開公開連結（預留 Beta 審核 1～2 天）</li>
+      <li>建立兩組測試帳號（管理員、一般使用者），填進 README</li>
+      <li>在自己電腦跑 <code>npm run explain</code>，把截圖給張哲維（<b>不要傳金鑰檔</b>）</li>
+      <li>實作楊珽鈞的 UI/UX 改進並編譯驗證</li>
+      <li>補 SPEC.md 的 <code>[待補]</code>，輸出 <code>01_…規格書.pdf</code></li>
+      <li>做 10～15 頁 <code>.pptx</code>（8 大章節、封面 QR Code、Demo 腳本），另存 PDF</li>
+      <li>README：分工比例、Git 紀錄截圖、測試網址</li>
+      <li>決定是否部署後台到 Firebase Hosting、Demo ③ 的雙向方案</li>
+      <li>錄一段 Demo 影片當備援</li>
+      <li>最後執行 <code>scripts/package.sh &lt;組別&gt;</code> 打包上傳</li>
+    </ul>
+  </div>
+</div>
+
+<h3>互相等待的東西（先做這些，別人才能動）</h3>
+<table class="avoid">
+  <tr><th style="width:26%">誰給誰</th><th>交付物</th><th style="width:30%">用在</th></tr>
+  <tr><td><span class="tag t-me">William</span> → <span class="tag t-a">張哲維</span></td><td>explain 前後截圖、Firebase 專案 ID（不是金鑰）、一組測試帳號</td><td>04 報告的效能與 401/403 截圖</td></tr>
+  <tr><td><span class="tag t-me">William</span> → <span class="tag t-b">楊珽鈞</span></td><td>TestFlight 連結（或各頁截圖）</td><td>UI/UX 檢視與改進清單</td></tr>
+  <tr><td><span class="tag t-b">楊珽鈞</span> → <span class="tag t-me">William</span></td><td>改進清單、設計稿、改版前後截圖</td><td>App 實作、簡報 UI/UX 頁</td></tr>
+  <tr><td><span class="tag t-a">張哲維</span> → <span class="tag t-me">William</span></td><td>04 PDF、效能數字、安全測試截圖</td><td>簡報第 7～9 頁、最後打包</td></tr>
+</table>
+
+<!-- ───────── 第 5 頁：Live Demo ───────── -->
+<h2 class="page-break">Live Demo 對照老師的「三部曲」</h2>
+<p class="sub">老師建議投影切成「PC 後台 + 手機畫面」並列，展示不用重新整理就自動跳動的效果；Demo 佔評分最大比重。</p>
+<div class="flow">
+  <div class="step avoid"><b>① 跨平台即時同步</b> <span class="tag t-done">已就緒</span>
+    <p>在電腦的管理後台新增或修改任務 → 手機任務頁立刻出現（任務頁有即時監聽）。</p>
+    <p class="sub">不要用「求助資源」演：它只在開啟時讀一次，不會即時更新。</p></div>
+  <div class="step avoid"><b>② 防呆與權限實測</b> <span class="tag t-done">已就緒</span>
+    <p>註冊時密碼強度與欄位檢查；一般帳號登入後台被拒；完成任務領取 XP 後再按一次不會重複領（交易）。</p></div>
+  <div class="step avoid"><b>③ 即時狀態雙向收發</b> <span class="tag t-part">缺一半</span>
+    <p>目前只有後台 → App。可選：用 AI 聊天即時回覆展示；或在後台加「今日打卡／任務完成數」即時區塊（要改規則與後台）。</p></div>
+</div>
+
+<div class="callout warn avoid">
+  <b>安全提醒（給全組）</b>
+  <ul>
+    <li><code>serviceAccountKey.json</code>、<code>GoogleService-Info.plist</code> 不要傳給任何人、不要上傳雲端硬碟或群組。需要用到金鑰的步驟一律由 William 在自己電腦上做，再傳截圖。</li>
+    <li>README 裡的測試帳密只放「專為 Demo 建立」的帳號，不要用任何人的真實帳號密碼。</li>
+    <li>本機 <code>firebase/admin/index.html</code> 含真實的 Firebase Web 設定，維持不 commit；部署 Hosting 前要另外處理。</li>
+  </ul>
+</div>
+
+<h3>建議順序</h3>
+<table class="avoid">
+  <tr><th style="width:16%">階段</th><th>做什麼</th></tr>
+  <tr><td><b>第 1 步</b></td><td><span class="tag t-me">William</span> 送 TestFlight 審核、建立測試帳號、跑 explain → 把素材交給張哲維、楊珽鈞（審核最久，要最先做）</td></tr>
+  <tr><td><b>第 2 步</b></td><td><span class="tag t-a">張哲維</span> 做 04 報告；<span class="tag t-b">楊珽鈞</span> 檢視 App 並交出改進清單；<span class="tag t-me">William</span> 寫規格書 PDF（可同時進行）</td></tr>
+  <tr><td><b>第 3 步</b></td><td><span class="tag t-me">William</span> 實作 UI/UX 改進、做簡報；全組排練 Demo</td></tr>
+  <tr><td><b>第 4 步</b></td><td><span class="tag t-me">William</span> 打包成 01～08 結構，確認 &lt;50 MB 後上傳</td></tr>
+</table>
+
+<footer>對照依據：老師《期末專案交付文件與成果簡報規範指南》Mode B（自由選用技術棧通用版）的打包結構、四大交付規範、簡報 8 大章節與教師收件檢核表；repo 狀態以 main 分支 commit 3ea8e31 為準。</footer>
+</body>
+</html>

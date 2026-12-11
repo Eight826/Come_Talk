@@ -16,6 +16,7 @@ iOS App（SwiftUI）
 ```
 
 - **沒有自己寫的伺服器或 REST endpoint**。App 用 Firebase SDK 直接讀寫 Firestore；SDK 底層走 gRPC，對應 [Firestore REST API](https://firebase.google.com/docs/firestore/reference/rest)。
+- **測試**：各端點的授權與注入測試（Postman 33 個請求、55 個斷言）與規則單元測試（29 項）結果見 `04_查詢優化與安全防禦驗證報告.pdf` 第 3 章。
 - **「API 權限」= Firestore Security Rules**（[`firebase/firestore.rules`](../firebase/firestore.rules)），每一個讀寫都在 Google 伺服器端驗證，App 端無法繞過。
 - **App 內的分層**：View → ViewModel → Repository（`Cloud/Repositories/`）→ Firestore SDK。下表的「位置」欄就是實際呼叫的 Repository 方法。
 
@@ -197,8 +198,8 @@ Firestore SDK 回傳 gRPC 狀態碼；REST API 會回傳對應的 HTTP 狀態碼
 | `INVALID_ARGUMENT` | 400 | 欄位型別錯誤、文件超過 1 MiB | 顯示錯誤訊息 |
 | `FAILED_PRECONDITION` | 400 | **缺少複合索引**（例如尚未部署 mood + savedAt 索引就使用心情篩選） | 顯示錯誤；需部署 `firestore.indexes.json` |
 | `OUT_OF_RANGE` | 400 | 分頁游標超出範圍 | 重新載入第一頁 |
-| `UNAUTHENTICATED` | 401 | ID Token 無效或過期 | 導回登入畫面 |
-| `PERMISSION_DENIED` | 401 | **未登入**卻讀取受保護資料（Rules 拒絕；語意上等同 401 未驗證） | 導回登入畫面 |
+| `UNAUTHENTICATED` | 401 | `Authorization` 標頭的值無法解析成 JWT（格式錯誤） | 導回登入畫面 |
+| `PERMISSION_DENIED` | 403 | **未登入**（沒帶 Token）或 Token 簽章無效（偽造／竄改）卻讀取受保護資料 | 導回登入畫面 |
 | `PERMISSION_DENIED` | 403 | **已登入但無權限**：讀別人的報告、一般使用者寫 `task_definitions`、age = -1、xp 一次 +150、修改已建立的報告 | 顯示「權限不足」；後台提示確認 admin claim |
 | `NOT_FOUND` | 404 | `update` 不存在的文件（例如後台調整一筆剛被刪除的任務） | 顯示錯誤；列表由 onSnapshot 自動更新 |
 | `ALREADY_EXISTS` | 409 | 以 REST `createDocument` 建立已存在的文件 ID | App 用 `set`（upsert），不會發生 |
@@ -210,7 +211,9 @@ Firestore SDK 回傳 gRPC 狀態碼；REST API 會回傳對應的 HTTP 狀態碼
 | `UNAVAILABLE` | 503 | 網路中斷或服務暫時無法使用 | SDK 離線快取；統整失敗時保留訊息 |
 | `DEADLINE_EXCEEDED` | 504 | 請求逾時 | 顯示錯誤訊息，可重試 |
 
-> Firestore Rules 拒絕時，伺服器一律回 `PERMISSION_DENIED`（HTTP 403）。上表把它分成 401／403 兩種情境，是依「有沒有登入」來說明語意。
+> 401／403 的實際行為已在正式專案實測（見 `04_查詢優化與安全防禦驗證報告.pdf` §3.2 表 3-3）：格式錯誤的 Token 回 **401 UNAUTHENTICATED**；未帶 Token、未簽章或簽章被竄改的 JWT 都由 Security Rules 拒絕，回 **403 PERMISSION_DENIED**。兩種情況都拿不到任何資料。
+>
+> 關於 **201**：Firestore REST API 建立文件成功時回 **200 OK**（回應本文就是新文件），不會回 201，所以本文件沒有 201 範例。
 
 App 自訂的錯誤（不是 Firestore 錯誤碼）：
 
@@ -291,7 +294,7 @@ allow create: if request.auth.uid == uid
 }
 ```
 
-`401 UNAUTHENTICATED`：ID Token 過期或格式錯誤
+`401 UNAUTHENTICATED`：`Authorization` 的值無法解析成 JWT（例如格式錯誤的字串）
 
 ```json
 {
@@ -299,6 +302,30 @@ allow create: if request.auth.uid == uid
     "code": 401,
     "message": "Request had invalid authentication credentials.",
     "status": "UNAUTHENTICATED"
+  }
+}
+```
+
+`400 FAILED_PRECONDITION`：查詢需要的複合索引不存在（例如依 `mood` 篩選卻改用 `messageCount` 排序；04 報告 §2.8 實測 C7）
+
+```json
+{
+  "error": {
+    "code": 400,
+    "message": "The query requires an index. You can create it here: https://console.firebase.google.com/...",
+    "status": "FAILED_PRECONDITION"
+  }
+}
+```
+
+`404 NOT_FOUND`：讀取或 `update` 不存在的文件（例如後台調整一筆剛被刪除的任務；04 報告 §3.2 實測 C3）
+
+```json
+{
+  "error": {
+    "code": 404,
+    "message": "Document \"projects/<FIREBASE_PROJECT_ID>/databases/(default)/documents/task_definitions/<TASK_ID>\" not found.",
+    "status": "NOT_FOUND"
   }
 }
 ```
