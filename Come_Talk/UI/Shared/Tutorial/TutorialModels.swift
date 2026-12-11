@@ -62,7 +62,7 @@ enum TutorialPage: String, CaseIterable {
         case .history:
             [
                 TutorialStep(target: .historyWeek, title: "這 7 天的心情",
-                             message: "每個圓點是一天，顏色是那天統整時的心情。"),
+                             message: "每個小角色是一天，表情就是那天統整時的心情。"),
                 TutorialStep(target: .historyFilter, title: "依心情篩選",
                              message: "只想看開心或傷心的日子？點上面的標籤就好。", cornerRadius: 18),
                 TutorialStep(target: .historyFirstRow, title: "打開一份統整",

@@ -100,7 +100,7 @@ async function seedDemoData(db, uid) {
     displayName: '示範同學',
     age: 20,
     gender: 'preferNotToSay',
-    reasonForUse: 'counselingNeed',
+    reasonForUse: '因為有心理諮商需求',
     authProvider: 'email',
     createdAt: Timestamp.fromDate(new Date(now.getTime() - 90 * 86400000)),
     updatedAt: Timestamp.now(),

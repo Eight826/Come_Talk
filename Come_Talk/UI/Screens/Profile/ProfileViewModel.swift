@@ -66,7 +66,10 @@ final class ProfileViewModel {
     }
 
     var reasonText: String {
-        if let reason = profile?.reasonForUse, !reason.isEmpty { return reason }
+        if let reason = profile?.reasonForUse, !reason.isEmpty {
+            // 舊資料或種子資料可能存選項代碼（例如 counselingNeed），轉成顯示文字
+            return ReasonForUseOption(rawValue: reason)?.label ?? reason
+        }
         return "尚未設定"
     }
 
