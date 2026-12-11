@@ -1,15 +1,16 @@
-# Come Talk 系統與資料庫設計規格書（草稿）
+# Come Talk 系統與資料庫設計規格書
 
-> 交付檔名：`01_系統與資料庫設計規格書.pdf`（本檔為草稿，定稿後匯出成 PDF）
+> 交付檔名：`01_系統與資料庫設計規格書.pdf`
 > 對應老師規範：**Mode B 自由選用技術棧（BaaS / NoSQL：Firebase）**
-> 標示 `[待補]` 的地方請組員填寫或補截圖。
 
 | 項目 | 內容 |
 |------|------|
-| 組別 | `[待補]` |
+| 組別 | `<組別>` |
 | 專案名稱 | Come Talk（情緒小島） |
-| 組員 | William Lu（4112056015）：iOS App 開發、Firebase 後端、規格書、簡報、發佈與打包<br>張哲維（4112056012）：安全性分析、效能分析<br>楊珽鈞（4112056007）：App UI/UX 設計與改進 |
-| 版本 | 草稿 v0.1（2026-11-30） |
+| 組員 | 呂允仁（4112056015）：iOS App 開發、Firebase 後端、規格書、簡報、發佈與打包<br>張哲維（4112056012）：安全性分析、效能分析（04 報告）<br>楊珽鈞（4112056007）：App UI/UX 設計與改進 |
+| 版本 | v1.0（2026-12-11） |
+| 原始碼 | GitHub `Eight826/Come_Talk` |
+| 試用 | Apple TestFlight（連結見 `07_README.md`） |
 
 ---
 
@@ -60,6 +61,7 @@ flowchart LR
     B --> B3["今日小目標"]
     B --> B4["裝飾放置、收回、旋轉"]
     B --> B5["連續天數"]
+    B --> B6["日夜天空與天氣（依心情變化）"]
 
     root --> C["聊天"]
     C --> C1["與 Aria 對話（Gemini）"]
@@ -149,9 +151,10 @@ flowchart LR
     phone["iPhone<br/>（4G／5G／Wi-Fi）"] -- "HTTPS／gRPC + TLS" --> gfe["Google Front End"]
     pc["電腦瀏覽器<br/>管理後台"] -- "HTTPS" --> gfe
     gfe --> authsvc["Firebase Auth"]
-    gfe --> firestore[("Firestore<br/>[待補：區域，例如 asia-east1]")]
+    gfe --> firestore[("Cloud Firestore<br/>專案 come-talk")]
     gfe --> vertex["Firebase AI Logic<br/>→ Gemini"]
-    hosting["[待補] 後台網址<br/>（Firebase Hosting 或本機 localhost:5050）"] -.-> pc
+    tf["Apple TestFlight<br/>（App 發佈）"] -. "安裝" .-> phone
+    web["admin/index.html<br/>（瀏覽器開啟，localhost:5050）"] -.-> pc
 ```
 
 - App 不直連資料庫帳密：所有請求都帶 Firebase ID Token，由 Security Rules 判斷權限。
@@ -318,7 +321,18 @@ erDiagram
 | 連續天數、近 7 天週曆 | `chat_history` where `savedAt` ≥ N 天前 | 單欄位（自動） |
 
 索引定義檔：[`firebase/firestore.indexes.json`](../firebase/firestore.indexes.json)。
-效能比較腳本：`cd firebase && npm run explain`（索引前後的讀取次數比較截圖放在 04 報告）`[待補截圖]`。
+**索引前後的實測（摘自 04 報告 §2.4、§2.8）**：歷史頁「依心情篩選」第一頁，單一使用者 5,000 份報告時：
+
+| 寫法 | 中位數耗時 | 計費讀取 | 傳輸量 |
+|------|-----------:|---------:|-------:|
+| A 全部下載後在 App 篩選（索引前） | 341.11 ms | 5,000 次 | 1.1 MB |
+| B 單欄位索引＋App 排序（索引前） | 92.69 ms | 1,270 次 | 278.7 KB |
+| **C 複合索引＋limit 20（索引後，現行）** | **15.50 ms** | **20 次** | **4.4 KB** |
+
+- C 在 60～5,000 份四種資料量下耗時都約 15.5 ms，不隨資料量成長。
+- 正式專案實測：缺少複合索引的查詢直接回 `400 FAILED_PRECONDITION`；我們宣告的 (mood, savedAt) 索引已部署可用。
+- 統整次數改用 `count()` 聚合後，讀取次數從 50 次降到 1～5 次，也修正了報告超過 50 份時次數卡住的問題。
+- 量測方法與完整數據見 `04_查詢優化與安全防禦驗證報告.pdf`；本機重跑：`cd firebase && npm run explain`。
 
 ---
 
@@ -328,14 +342,33 @@ erDiagram
 |------|------|
 | 身分驗證 | Firebase Auth 發 ID Token，每個請求都附帶；未登入只能讀求助資源 |
 | 授權（相當於後端的中介層） | Firestore Security Rules：本人只能讀寫自己的資料；管理員以 custom claim `admin` 判斷，**且讀不到任何使用者資料** |
-| 密碼保存 | 由 Firebase Auth 以雜湊方式保存，App 與資料庫都不保存明文密碼 |
+| 密碼保存 | 由 Firebase Auth 以加鹽 scrypt 雜湊保存，App 與資料庫都不保存密碼 |
 | 防注入 | 不組字串查詢；Firestore SDK 以型別化參數傳遞條件，Rules 再驗證欄位型別與範圍 |
 | 金鑰管理 | `GoogleService-Info.plist`、`serviceAccountKey.json` 已列入 `.gitignore`，repo 只放範本 |
 | AI 濫用防護 | App Check（Release 用 App Attest），只接受正版 App 的請求 |
 | 心理安全 | 危機關鍵字偵測（`AI/Safety/CrisisDetector.swift`）觸發後，AI 會提供求助專線；聊天室隨時可開求助資源 |
 | 自動化驗證 | `npm run test:rules`：29 個 Security Rules 測試案例（未登入被拒、讀別人資料被拒、xp 超過上限被拒等） |
 
-未授權存取被拒的截圖（Postman 呼叫 Firestore REST API 不帶 Token）`[待補截圖]`。
+**驗證結果（摘自 04 報告第 3、4 章）**
+
+| 項目 | 結果 |
+|------|------|
+| 未帶 Token、偽造 Token、越權讀取、管理員讀心理資料、一般使用者寫全域資料 | 全部被 Security Rules 攔截（403）；格式錯誤的 Token 回 401 |
+| 注入測試（`sad' \|\| '1'=='1`、`{"$ne": null}`） | 不被解譯，並被欄位驗證擋下 |
+| 自動化測試 | 規則單元測試 29 項、Postman 55 個斷言全部通過；滲透測試 17 項 |
+| 風險評估 | 主動找出 8 項潛在風險：中 3、低 5，沒有高風險，也沒有任何一項能讀取或修改他人資料 |
+
+### 8.1 與自建後端的對應
+
+本專案沒有 Spring Boot／Node.js 這類自建後端。下表說明老師在 06 列出的後端要求，在 BaaS 架構下由什麼負責。
+
+| 老師列的後端要求 | 自建後端的常見作法 | Come Talk（Firebase BaaS）的對應 | 驗證 |
+|------|------|------|------|
+| 分層架構 | Controller／Service／Repository／Entity | App 端：View → ViewModel → Repository（`Cloud/Repositories/`）→ Firestore SDK。伺服器端沒有自寫的 Controller，權限檢查與欄位驗證由 Security Rules 在 Google 伺服器執行 | `docs/api_doc.md` §2 |
+| JWT 驗證過濾器／中介軟體 | Spring Security Filter、Express middleware | Firebase Auth 簽發 RS256 簽章的 ID Token（效期 1 小時，由 SDK 自動更新）。每個請求都帶 Token，由 Google 端驗證簽章；Security Rules 再以 `request.auth.uid`、`request.auth.token.admin` 判斷身分與角色，沒有任何一條 `allow` 成立就拒絕 | 04 報告 §3.2：T01～T11、正式專案 C1～C3 |
+| CORS 跨域設定 | `@CrossOrigin`、`WebMvcConfigurer` | 沒有自建的 API 網域，所以不需要設定 CORS：iOS App 用原生 SDK 連線，不受瀏覽器同源政策限制；網頁管理後台用 Firebase JS SDK 呼叫 Google 的 API 端點，跨域標頭由 Google 端提供。不論請求從哪個網域發出，能讀寫什麼仍由 Security Rules 決定 | 04 報告 §3.8、T07 |
+| 交易鎖（防重複扣減／搶位） | `@Transactional` 搭配悲觀鎖或 `@Version` 樂觀鎖 | 領取任務 XP 用 `runTransaction`（`TaskRepository.claim`）：交易內先讀任務定義、進度與島嶼狀態再寫入，Firestore 以樂觀並行控制偵測衝突並自動重試（最多 5 次），重試時讀到 `claimed == true` 就失敗，XP 不會重複發放。統整完成用單一 `WriteBatch` 原子寫入三個集合。Security Rules 另外限制 `claimed` 不可回退、`xp` 每次最多 +100 | `docs/api_doc.md` §3；規則測試「任務進度」「島嶼狀態」群組 |
+
 
 ---
 
@@ -391,6 +424,20 @@ sequenceDiagram
 | 效能 | 分頁保留不重建、看不到的 3D 場景暫停、裝飾縮圖一次性渲染、背景光球不用模糊濾鏡 |
 | 無障礙 | 觸控區至少 44pt、支援「減少動態」、VoiceOver 標籤 |
 
+### 10.1 介面設計
+
+UI/UX 由楊珽鈞負責：像素風格的小島天空、Aria 心情插圖與 3D 眼睛動畫、日夜與天氣變化，並在每一頁加入第一次使用的教學導覽。以下為示範帳號（60 份示範報告）實際執行畫面。
+
+<div class="shots">
+<figure><img src="images/app_splash.jpg"><figcaption>啟動畫面</figcaption></figure>
+<figure><img src="images/app_home.jpg"><figcaption>首頁：3D 心情小島</figcaption></figure>
+<figure><img src="images/app_tasks.jpg"><figcaption>任務：心情打卡與 XP</figcaption></figure>
+<figure><img src="images/app_chat.jpg"><figcaption>聊天與教學導覽</figcaption></figure>
+<figure><img src="images/app_history.jpg"><figcaption>歷史：7 天心情與篩選</figcaption></figure>
+<figure><img src="images/app_summary.jpg"><figcaption>統整報告</figcaption></figure>
+<figure><img src="images/app_profile.jpg"><figcaption>個人：資料與外觀</figcaption></figure>
+</div>
+
 ---
 
 ## 11. API 規格
@@ -399,11 +446,15 @@ sequenceDiagram
 
 ---
 
-## 12. 待補清單
+## 12. 交付文件對照
 
-- [ ] 封面：組別、分工比例（組員已填）
-- [ ] §4.2 Firestore 區域、管理後台網址
-- [ ] §7 索引前後效能比較截圖（`npm run explain`，需連正式專案）
-- [ ] §8 未授權存取被拒截圖（Postman）、Rules 測試全數通過截圖
-- [ ] 各畫面截圖（可用設計稿：Artifacts「Come Talk 新版 UI」）
-- [ ] 匯出 PDF（GitHub 上預覽 Mermaid 圖後截圖，或用支援 Mermaid 的 Markdown 編輯器匯出）
+| 老師要求 | 交付檔案 |
+|----------|----------|
+| 01 系統與資料庫設計規格書 | 本文件 |
+| 02 API 規格 | `02_api_doc.md` |
+| 03 種子資料與安全規則 | `03_db_seed_and_rules/`（`seed.json`、`firestore.rules`、`firestore.indexes.json`） |
+| 04 查詢優化與安全防禦驗證報告 | `04_查詢優化與安全防禦驗證報告.pdf` |
+| 05 前端原始碼 | `05_frontend_app/`（iOS App、網頁管理後台） |
+| 06 後端 | `06_backend_server/`（Firebase 規則測試、種子與管理腳本；對應說明見 §8.1） |
+| 07 環境建置手冊 | `07_README.md` |
+| 08 期末簡報 | `08_期末成果發表簡報.pptx` |

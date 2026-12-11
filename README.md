@@ -13,11 +13,12 @@
 
 | 分頁 | 功能 |
 |------|------|
-| 首頁 | 3D 心情島嶼（SceneKit）、等級與 XP、連續天數、擺放裝飾 |
+| 首頁 | 3D 心情島嶼（SceneKit）、像素風日夜天空與天氣、等級與 XP、連續天數、擺放裝飾 |
 | 任務 | 每日任務與成長里程碑（即時同步）、今天心情打卡、領取 XP |
 | 聊天 | 與 AI 陪伴者對話、危機偵測、求助資源、統整分析報告 |
 | 歷史 | 過往統整報告（分頁載入、依心情篩選） |
-| 個人 | 個人資料、外觀模式、登出 |
+| 個人 | 個人資料、外觀模式、重新觀看教學、登出 |
+| 全部分頁 | 第一次進入時的教學導覽 |
 | 管理後台（網頁） | 管理任務、裝飾目錄、求助資源（需管理員權限） |
 
 ## 環境版本
@@ -61,7 +62,7 @@ App 透過 Apple TestFlight 發佈，不需要自己編譯：
 
 1. 在 iPhone 安裝 [TestFlight](https://apps.apple.com/app/testflight/id899247664)
 2. 開啟邀請連結：<TESTFLIGHT_PUBLIC_LINK>
-3. 安裝 Come Talk 後，用測試帳號登入：`<TEST_ACCOUNT_EMAIL>` / `<TEST_ACCOUNT_PASSWORD>`
+3. 安裝 Come Talk 後，用一般使用者測試帳號登入：`demo@cometalk.test` / `<DEMO_PASSWORD>`（管理員帳號見下方「測試入口與帳號」）
 
 下方「快速開始」是給開發者自行編譯用的。
 
@@ -146,13 +147,24 @@ cd firebase && npm run explain -- --email demo@cometalk.test --mood sad
 
 ### 測試入口與帳號
 
-| 入口 | 位置 | 帳號 | 密碼 |
+| 角色 | 入口 | 帳號 | 密碼 |
 |------|------|------|------|
-| iOS App | Xcode → Run（模擬器或實機） | `demo@cometalk.test` | `<DEMO_PASSWORD>` |
-| 管理後台 | `cd firebase && npm run admin:serve` → http://localhost:5050 | `<ADMIN_EMAIL>` | `<ADMIN_PASSWORD>` |
-| 管理後台（本機模擬器） | http://localhost:5050/?emulator=1 | 模擬器內建立的帳號 | — |
+| 一般使用者 | iOS App（TestFlight：<TESTFLIGHT_PUBLIC_LINK>） | `demo@cometalk.test` | `<DEMO_PASSWORD>` |
+| 管理員 | 網頁管理後台：`<ADMIN_WEB_URL>`（或本機 `cd firebase && npm run admin:serve` → http://localhost:5050） | `<ADMIN_EMAIL>` | `<ADMIN_PASSWORD>` |
+| 開發測試 | 本機模擬器：http://localhost:5050/?emulator=1 | 模擬器內建立的帳號 | — |
+
+- 一般使用者帳號由 `npm run seed` 建立（含完整個人資料與 60 份示範報告）；管理員帳號用 `npm run set-admin -- <ADMIN_EMAIL>` 加上權限。
+- 管理員**讀不到**任何使用者的個人資料與統整報告（Security Rules 限制），只能維護任務、裝飾與求助資源。
 
 > 管理後台的 Firebase Web 設定值在 [`firebase/admin/index.html`](firebase/admin/index.html) 裡，使用前請把 `<FIREBASE_WEB_API_KEY>`、`<FIREBASE_PROJECT_ID>`、`<FIREBASE_WEB_APP_ID>` 換成實際值。
+
+## 繳交打包
+
+```bash
+scripts/package.sh <組別>
+```
+
+依老師規範產生 `dist/<組別>_ComeTalk_期末專案.zip`（01～08 目錄結構）。只打包已 commit 的檔案，並自動檢查壓縮檔內沒有金鑰、`node_modules`、log，且小於 50 MB。組員產出的 01、04、08 檔案放在 [`deliverables/`](deliverables/README.md)。
 
 ## 專案結構（摘要）
 
@@ -170,30 +182,15 @@ Come_Talk/                 ← repo 根目錄
 
 | 成員 | 學號 | 負責項目 | 分工比例 |
 |------|------|----------|----------|
-| William Lu | 4112056015 | iOS App 開發、Firebase 後端、規格書、簡報、README、發佈與打包 | `<比例>` |
-| 張哲維 | 4112056012 | 安全性分析、效能分析 | `<比例>` |
-| 楊珽鈞 | 4112056007 | App UI/UX 設計與改進 | `<比例>` |
+| 呂允仁（GitHub：William Lu／Eight Lu） | 4112056015 | iOS App 開發、Firebase 後端、規格書、簡報、README、發佈與打包 | `<比例>` |
+| 張哲維 | 4112056012 | 安全性分析、效能分析（04 查詢優化與安全防禦驗證報告） | `<比例>` |
+| 楊珽鈞（GitHub：Normad2005） | 4112056007 | App UI/UX 設計與改進（PR #1：像素小島、Aria 插圖與動畫） | `<比例>` |
 
 ## Git 紀錄
 
-以下為截至 2026-11-28 的 commit 紀錄（`git log --oneline`）：
+截至 2026-12-11 的 commit 紀錄（`git log --graph`）。楊珽鈞的 UI 改版以 Pull Request #1 合併。
 
-```
-d3bcb99 後端設定集中至 firebase/：Security Rules、索引、規則測試、種子與管理腳本、管理後台
-d0ae4ce 資料模型擴充至 10 個實體：任務、心情紀錄、島嶼狀態、裝飾上雲、求助資源
-1dc2046 修正即時同步未啟用與統整次數上限；Firebase 升級至 12.18 以支援 Xcode 27
-792ba75 更新架構與目錄文件
-cee8d7b 聊天 prompt 改成 Hill 加上 MI OARS
-28563f9 聊天、登入、個人頁的 UI 調整
-b4a1e05 導覽改成五分頁，加任務頁占位
-e6fc1c5 首頁：成長卡、裝飾庫存列、連續天數
-46c7d73 島嶼場景重構與裝飾系統（本機）
-94e24b0 3D 角色改用 USDZ 模型
-e189b9d Ignore GoogleService-Info.plist and add an example template.
-0003b38 Fix gitignore and stop tracking Xcode userdata.
-ff2d487 Sync local project restructure with GitHub.
-dc3cc37 initial commit
-```
+![Git commit 紀錄](docs/images/git_log.png)
 
 查看最新紀錄：
 
