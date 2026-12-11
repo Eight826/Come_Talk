@@ -275,18 +275,18 @@ struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(AppTheme.primary.opacity(0.12), lineWidth: lineWidth)
+                .stroke(IslandStyle.lilac, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(max(progress, 0), 1))
                 .stroke(
-                    AngularGradient(colors: [Color(hex: 0xF472B6), Color(hex: 0xFB923C)], center: .center),
+                    IslandStyle.violet,
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
             if let label {
                 Text(label)
                     .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(AppTheme.label)
+                    .foregroundStyle(IslandStyle.ink)
                     .minimumScaleFactor(0.6)
                     .padding(lineWidth)
             }

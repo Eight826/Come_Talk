@@ -21,7 +21,7 @@ struct ChatInputBarView: View {
             Button(action: onVoiceTapped) {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(AppTheme.accent)
+                    .foregroundStyle(IslandStyle.violet)
                     .frame(width: AppSpacing.minTouch, height: AppSpacing.minTouch)
             }
             .buttonStyle(PressableButtonStyle(scale: 0.9))
@@ -29,7 +29,7 @@ struct ChatInputBarView: View {
 
             TextField("寫下此刻的感受…", text: $text, axis: .vertical)
                 .font(AppFont.body)
-                .foregroundStyle(AppTheme.label)
+                .foregroundStyle(IslandStyle.ink)
                 .lineLimit(1...5)
                 .padding(.vertical, 11)
 
@@ -38,7 +38,7 @@ struct ChatInputBarView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(canSend ? AppTheme.primary : AppTheme.secondaryLabel.opacity(0.35)))
+                    .background(Circle().fill(canSend ? IslandStyle.button : IslandStyle.muted.opacity(0.35)))
                     .frame(width: AppSpacing.minTouch, height: AppSpacing.minTouch)
             }
             .buttonStyle(PressableButtonStyle(scale: 0.9))
@@ -47,7 +47,7 @@ struct ChatInputBarView: View {
             .accessibilityLabel("送出")
         }
         .padding(.horizontal, 4)
-        .glassSurface(cornerRadius: 26)
+        .islandCard(radius: 19)
     }
 }
 

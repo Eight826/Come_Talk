@@ -43,7 +43,7 @@ struct ChatBubbleView: View {
         VStack(alignment: isUser ? .trailing : .leading, spacing: 6) {
             Text(message.text)
                 .font(AppFont.body)
-                .foregroundStyle(isUser ? .white : AppTheme.label)
+                .foregroundStyle(isUser ? .white : IslandStyle.ink)
                 .multilineTextAlignment(.leading)
                 .textSelection(.enabled)
                 .padding(.horizontal, 15)
@@ -56,7 +56,7 @@ struct ChatBubbleView: View {
 
             Text(message.relativeTimeLabel)
                 .font(.caption2)
-                .foregroundStyle(AppTheme.secondaryLabel.opacity(0.8))
+                .foregroundStyle(IslandStyle.muted.opacity(0.8))
                 .padding(.horizontal, 6)
         }
         .accessibilityElement(children: .contain)
@@ -69,17 +69,16 @@ struct ChatBubbleView: View {
             bubbleShape
                 .fill(
                     LinearGradient(
-                        colors: [AppTheme.primary, AppTheme.primaryDim],
+                        colors: [IslandStyle.button, Color(hex: 0x56359F)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
-                .shadow(color: AppTheme.primary.opacity(0.18), radius: 8, y: 4)
+                .shadow(color: IslandStyle.button.opacity(0.18), radius: 8, y: 4)
         } else {
             bubbleShape
-                .fill(.ultraThinMaterial)
-                .overlay(bubbleShape.fill(Color(light: 0xFFFFFF, dark: 0x24203C, lightAlpha: 0.55, darkAlpha: 0.45)))
-                .overlay(bubbleShape.strokeBorder(Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.7, darkAlpha: 0.1), lineWidth: 1))
+                .fill(IslandStyle.paper)
+                .overlay(bubbleShape.strokeBorder(IslandStyle.lilac, lineWidth: 1))
         }
     }
 
@@ -103,10 +102,10 @@ struct ChatBubbleView: View {
                     } label: {
                         Text(reply)
                             .font(AppFont.subheadline)
-                            .foregroundStyle(AppTheme.accent)
+                            .foregroundStyle(IslandStyle.violet)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 36)
-                            .glassSurface(cornerRadius: 18, shadow: false)
+                            .islandCard(radius: 18)
                     }
                     .buttonStyle(PressableButtonStyle(scale: 0.95))
                 }

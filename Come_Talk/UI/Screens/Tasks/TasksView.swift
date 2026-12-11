@@ -21,7 +21,12 @@ struct TasksView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            AmbientOrbBackground(isActive: isActive)
+            LinearGradient(
+                colors: [Color(light: 0xDFE9FF, dark: 0x171932),
+                         Color(light: 0xEAE7FA, dark: 0x201E37), IslandStyle.canvas],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: AppSpacing.xxl) {
@@ -35,7 +40,7 @@ struct TasksView: View {
 
                     if viewModel.isLoading {
                         ProgressView()
-                            .tint(AppTheme.primary)
+                            .tint(IslandStyle.button)
                             .frame(maxWidth: .infinity)
                             .padding(.top, AppSpacing.xl)
                     } else if viewModel.definitions.isEmpty {
@@ -79,11 +84,11 @@ struct TasksView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("任務")
                 .font(AppFont.largeTitle)
-                .foregroundStyle(AppTheme.label)
+                .foregroundStyle(IslandStyle.ink)
                 .accessibilityAddTraits(.isHeader)
             Text("小島等級 \(islandGrowth.level) · 每天一點點就好")
                 .font(AppFont.subheadline)
-                .foregroundStyle(AppTheme.secondaryLabel)
+                .foregroundStyle(IslandStyle.muted)
         }
     }
 
@@ -103,22 +108,22 @@ struct TasksView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(completion.done == completion.total ? "今天的任務都完成了" : "今天完成 \(completion.done) 個任務")
                     .font(AppFont.headline)
-                    .foregroundStyle(AppTheme.label)
+                    .foregroundStyle(IslandStyle.ink)
                 Group {
                     if claimable > 0 {
-                        Text("還有 ") + Text("+\(claimable) XP").bold().foregroundColor(AppTheme.accent) + Text(" 可以領取")
+                        Text("還有 ") + Text("+\(claimable) XP").bold().foregroundColor(IslandStyle.violet) + Text(" 可以領取")
                     } else {
                         Text("每完成一個就離升級更近一點")
                     }
                 }
                 .font(AppFont.footnote)
-                .foregroundStyle(AppTheme.secondaryLabel)
+                .foregroundStyle(IslandStyle.muted)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, AppSpacing.l)
-        .glassSurface(cornerRadius: AppRadius.card)
+        .islandCard()
         .accessibilityElement(children: .combine)
     }
 
@@ -129,7 +134,7 @@ struct TasksView: View {
                 .foregroundStyle(AppTheme.tertiary)
             Text("目前沒有進行中的任務")
                 .font(AppFont.subheadline)
-                .foregroundStyle(AppTheme.secondaryLabel)
+                .foregroundStyle(IslandStyle.muted)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, AppSpacing.xl)
@@ -142,12 +147,12 @@ struct TasksView: View {
             HStack {
                 Text("今天的心情")
                     .font(AppFont.headline)
-                    .foregroundStyle(AppTheme.label)
+                    .foregroundStyle(IslandStyle.ink)
                 Spacer()
                 if viewModel.hasCheckedInToday {
                     Label("已打卡", systemImage: "checkmark.circle.fill")
                         .font(AppFont.footnote.weight(.semibold))
-                        .foregroundStyle(AppTheme.accent)
+                        .foregroundStyle(IslandStyle.violet)
                         .transition(.opacity.combined(with: .scale))
                 }
             }
@@ -158,8 +163,8 @@ struct TasksView: View {
                 }
             }
         }
-        .padding(18)
-        .glassSurface(cornerRadius: AppRadius.card)
+        .padding(14)
+        .islandCard()
         .animation(AppMotion.standard, value: viewModel.todayCheckinMood)
         .sensoryFeedback(.success, trigger: viewModel.todayCheckinMood)
     }
@@ -173,17 +178,34 @@ struct TasksView: View {
             Task { await viewModel.checkIn(mood: mood, userId: userId) }
         } label: {
             VStack(spacing: 6) {
-                Image(systemName: mood.systemImageName)
-                    .font(.system(size: 22))
-                    .foregroundStyle(isChosen ? .white : mood.tint)
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(isChosen ? mood.tint : mood.tint.opacity(0.12)))
+                Image(mood.ariaArtwork)
+                    .resizable().scaledToFit()
+                    .frame(maxWidth: 54, maxHeight: 54)
+                    .opacity(isLocked && !isChosen ? 0.60 : 1)
+                    .saturation(isLocked && !isChosen ? 0.52 : 1)
+                    .accessibilityHidden(true)
                 Text(mood.rawValue)
                     .font(AppFont.footnote.weight(isChosen ? .semibold : .regular))
-                    .foregroundStyle(isChosen ? AppTheme.label : AppTheme.secondaryLabel)
+                    .foregroundStyle(isChosen ? IslandStyle.violet : IslandStyle.ink)
             }
-            .frame(maxWidth: .infinity, minHeight: 76)
-            .opacity(isLocked && !isChosen ? 0.45 : 1)
+            .frame(maxWidth: .infinity, minHeight: 98)
+            .background {
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(isChosen ? IslandStyle.lilac : IslandStyle.lilac.opacity(isLocked ? 0 : 0.46))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14)
+                            .strokeBorder(isChosen ? IslandStyle.violet : .clear, lineWidth: 2)
+                    }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isChosen {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(IslandStyle.violet)
+                        .background(Circle().fill(IslandStyle.paper))
+                        .padding(4)
+                        .accessibilityHidden(true)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle(scale: 0.92))
@@ -208,7 +230,7 @@ struct TasksView: View {
                         taskRow(definition)
                     }
                 }
-                .glassSurface(cornerRadius: AppRadius.card)
+                .islandCard()
                 .tutorialTarget(type == .daily ? .tasksDaily : .tasksMilestone)
             }
         }
@@ -225,16 +247,16 @@ struct TasksView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(definition.title)
                         .font(AppFont.body)
-                        .foregroundStyle(claimed ? AppTheme.secondaryLabel : AppTheme.label)
+                        .foregroundStyle(claimed ? IslandStyle.muted : IslandStyle.ink)
                     Spacer(minLength: 4)
                     Text("\(current)/\(definition.goal)")
                         .font(AppFont.footnote.monospacedDigit())
-                        .foregroundStyle(AppTheme.secondaryLabel)
+                        .foregroundStyle(IslandStyle.muted)
                 }
                 GradientProgressBar(progress: Double(current) / Double(max(definition.goal, 1)), height: 5)
                 Text("+\(definition.rewardXP) XP")
                     .font(AppFont.footnote.weight(.medium))
-                    .foregroundStyle(AppTheme.accent)
+                    .foregroundStyle(IslandStyle.violet)
             }
 
             trailingAction(definition, completed: completed, claimed: claimed)
@@ -248,7 +270,7 @@ struct TasksView: View {
         if claimed {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 24))
-                .foregroundStyle(AppTheme.primary.opacity(0.6))
+                .foregroundStyle(IslandStyle.button.opacity(0.6))
                 .frame(minWidth: 72, minHeight: AppSpacing.minTouch)
                 .accessibilityLabel("已領取")
         } else if completed {
@@ -269,7 +291,7 @@ struct TasksView: View {
                 }
                 .foregroundStyle(.white)
                 .frame(minWidth: 72, minHeight: 36)
-                .background(Capsule().fill(AppTheme.primary))
+                .background(Capsule().fill(IslandStyle.button))
                 .frame(minHeight: AppSpacing.minTouch)
                 .contentShape(Rectangle())
             }
@@ -280,9 +302,9 @@ struct TasksView: View {
             Button(action: onStartChat) {
                 Text("去聊聊")
                     .font(AppFont.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.accent)
+                    .foregroundStyle(IslandStyle.violet)
                     .frame(minWidth: 72, minHeight: 36)
-                    .background(Capsule().fill(AppTheme.primary.opacity(0.1)))
+                    .background(Capsule().fill(IslandStyle.button.opacity(0.1)))
                     .frame(minHeight: AppSpacing.minTouch)
                     .contentShape(Rectangle())
             }
@@ -290,7 +312,7 @@ struct TasksView: View {
         } else {
             Text("未完成")
                 .font(AppFont.footnote)
-                .foregroundStyle(AppTheme.secondaryLabel)
+                .foregroundStyle(IslandStyle.muted)
                 .frame(minWidth: 72, minHeight: AppSpacing.minTouch)
         }
     }
@@ -305,8 +327,8 @@ struct TasksView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, AppSpacing.l)
                 .frame(minHeight: 40)
-                .background(Capsule().fill(AppTheme.primary))
-                .shadow(color: AppTheme.primary.opacity(0.25), radius: 12, y: 6)
+                .background(Capsule().fill(IslandStyle.button))
+                .shadow(color: IslandStyle.button.opacity(0.25), radius: 12, y: 6)
                 .padding(.top, AppSpacing.s)
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .task(id: message) {

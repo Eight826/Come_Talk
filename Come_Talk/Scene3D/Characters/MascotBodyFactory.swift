@@ -23,6 +23,7 @@ enum MascotBodyFactory {
             wrapper.name = "mascotBody_\(mood.usdzResourceName)"
             wrapper.addChildNode(content)
             IslandSceneArt.applyClayMaterials(to: content)
+            AriaEyes.attach(to: content, mood: mood)
             IslandSceneArt.attachContactShadow(to: wrapper, radius: 0.22, opacity: 0.2)
             return wrapper
         }

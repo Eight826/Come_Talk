@@ -11,59 +11,78 @@ import SwiftUI
 struct ChatWelcomeView: View {
     var onPickStarter: (String) -> Void
 
-    private let starters: [(text: String, tint: Color)] = [
-        ("今天有點累", AppTheme.tertiary),
-        ("人際關係好煩", AppTheme.secondary),
-        ("壓力好大", Color(hex: 0xFB923C)),
-        ("只是想隨便聊聊", AppTheme.primary)
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let starters: [(text: String, icon: String)] = [
+        ("今天有點累", "IslandMoon"),
+        ("人際關係好煩", "IslandHeart"),
+        ("壓力好大", "IslandRain"),
+        ("只是想隨便聊聊", "IslandBubble")
     ]
 
     var body: some View {
         ScrollView {
-            VStack(spacing: AppSpacing.xxl) {
+            VStack(spacing: AppSpacing.l) {
                 VStack(spacing: AppSpacing.m) {
-                    BreathingOrb(diameter: 96)
-                        .frame(height: 140)
+                    Image(colorScheme == .dark ? "AriaShoreNight" : "AriaShoreDay")
+                        .resizable()
+                        .frame(height: 172)
+                        .overlay(alignment: .bottom) {
+                            AriaPortrait()
+                                .frame(width: 108, height: 108)
+                                .padding(.bottom, 28)
+                        }
+                        .padding(.horizontal, -AppSpacing.page)
+                        .accessibilityHidden(true)
                     Text("嗨，我是 \(AppTheme.assistantName)")
                         .font(AppFont.title)
-                        .foregroundStyle(AppTheme.label)
+                        .foregroundStyle(IslandStyle.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text("不用想好怎麼說。挑一個開頭，或直接打字，我們慢慢聊。")
                         .font(AppFont.subheadline)
-                        .foregroundStyle(AppTheme.secondaryLabel)
+                        .foregroundStyle(IslandStyle.muted)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, AppSpacing.xl)
                 }
 
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                VStack(spacing: 0) {
                     ForEach(starters, id: \.text) { starter in
                         Button { onPickStarter(starter.text) } label: {
-                            HStack(spacing: AppSpacing.s) {
-                                Circle().fill(starter.tint).frame(width: 8, height: 8)
+                            HStack(spacing: 14) {
+                                Image(starter.icon)
+                                    .resizable().scaledToFit()
+                                    .frame(width: 24, height: 24)
+                                    .accessibilityHidden(true)
                                 Text(starter.text)
                                     .font(AppFont.subheadline)
-                                    .foregroundStyle(AppTheme.label)
+                                    .foregroundStyle(IslandStyle.ink)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                                 Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.medium))
+                                    .foregroundStyle(IslandStyle.muted)
+                                    .accessibilityHidden(true)
                             }
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, 16)
                             .frame(minHeight: 56)
-                            .glassSurface(cornerRadius: 18, shadow: false)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableButtonStyle(scale: 0.96))
+                        if starter.text != starters.last?.text {
+                            Divider().padding(.leading, 54).padding(.trailing, 16)
+                        }
                     }
                 }
+                .islandCard()
                 .tutorialTarget(.chatStarters)
 
                 (Text("如果你有立即的危險，請按右上角的 ") + Text("救生圈").bold().foregroundColor(AppTheme.secondary) + Text("。\n聊完按「統整」，\(AppTheme.assistantName) 會幫你整理重點。"))
                     .font(.caption)
-                    .foregroundStyle(AppTheme.secondaryLabel)
+                    .foregroundStyle(IslandStyle.muted)
                     .multilineTextAlignment(.center)
             }
             .padding(.horizontal, AppSpacing.page)
-            .padding(.top, AppSpacing.xxl)
             .padding(.bottom, AppSpacing.l)
         }
         .scrollIndicators(.hidden)

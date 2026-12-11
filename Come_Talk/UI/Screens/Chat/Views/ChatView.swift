@@ -27,7 +27,7 @@ struct ChatView: View {
         @Bindable var viewModel = viewModel
 
         ZStack {
-            AmbientOrbBackground(palette: .automatic)
+            IslandStyle.canvas.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 ChatTopBarView(
@@ -129,18 +129,18 @@ struct ChatView: View {
                 .foregroundStyle(AppTheme.destructive)
             Text(message)
                 .font(AppFont.footnote)
-                .foregroundStyle(AppTheme.label)
+                .foregroundStyle(IslandStyle.ink)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button("關閉") {
                 viewModel.dismissError()
             }
             .font(AppFont.footnote.weight(.semibold))
-            .foregroundStyle(AppTheme.accent)
+            .foregroundStyle(IslandStyle.violet)
             .frame(minHeight: AppSpacing.minTouch)
         }
         .padding(.horizontal, AppSpacing.m)
-        .glassSurface(cornerRadius: AppRadius.small, shadow: false)
+        .islandCard(radius: AppRadius.small)
     }
 }
 

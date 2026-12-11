@@ -16,17 +16,17 @@ struct ChatTopBarView: View {
 
     var body: some View {
         HStack(spacing: AppSpacing.s) {
-            CircleIconButton(systemImage: "chevron.left", accessibilityLabel: "返回小島", tint: AppTheme.secondaryLabel, action: onDismiss)
+            CircleIconButton(systemImage: "chevron.left", accessibilityLabel: "返回小島", tint: IslandStyle.muted, action: onDismiss)
 
             HStack(spacing: 10) {
                 CompanionAvatarView(size: 36)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(AppTheme.assistantName)
                         .font(AppFont.headline)
-                        .foregroundStyle(AppTheme.label)
+                        .foregroundStyle(IslandStyle.ink)
                     Text("陪你慢慢說")
                         .font(AppFont.footnote)
-                        .foregroundStyle(AppTheme.secondaryLabel)
+                        .foregroundStyle(IslandStyle.muted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -47,7 +47,7 @@ struct ChatTopBarView: View {
                 }
                 .foregroundStyle(.white)
                 .frame(minWidth: 64, minHeight: AppSpacing.minTouch)
-                .background(Capsule().fill(AppTheme.primary))
+                .background(Capsule().fill(IslandStyle.button))
                 .contentShape(Capsule())
             }
             .buttonStyle(PressableButtonStyle(scale: 0.94))
@@ -60,8 +60,7 @@ struct ChatTopBarView: View {
         .padding(.vertical, AppSpacing.s)
         .background {
             Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color(light: 0xFFFFFF, dark: 0x24203C, lightAlpha: 0.35, darkAlpha: 0.35))
+                .fill(IslandStyle.paper)
                 .overlay(alignment: .bottom) {
                     Rectangle().fill(AppTheme.separator).frame(height: 0.5)
                 }
