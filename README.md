@@ -61,7 +61,7 @@
 App 透過 Apple TestFlight 發佈，不需要自己編譯：
 
 1. 在 iPhone 安裝 [TestFlight](https://apps.apple.com/app/testflight/id899247664)
-2. 開啟邀請連結：<TESTFLIGHT_PUBLIC_LINK>
+2. 開啟邀請連結：https://testflight.apple.com/join/hBfjDHwT
 3. 安裝 Come Talk 後，用一般使用者測試帳號登入：`demo@cometalk.test` / `Demo!123`（管理員帳號見下方「測試入口與帳號」）
 
 下方「快速開始」是給開發者自行編譯用的。
@@ -149,7 +149,7 @@ cd firebase && npm run explain -- --email demo@cometalk.test --mood sad
 
 | 角色 | 入口 | 帳號 | 密碼 |
 |------|------|------|------|
-| 一般使用者 | iOS App（TestFlight：<TESTFLIGHT_PUBLIC_LINK>） | `demo@cometalk.test` | `Demo!123` |
+| 一般使用者 | iOS App（TestFlight：https://testflight.apple.com/join/hBfjDHwT） | `demo@cometalk.test` | `Demo!123` |
 | 管理員 | 網頁管理後台：https://come-talk.web.app（或本機 `cd firebase && npm run admin:serve` → http://localhost:5050） | `admin@cometalk.test` | `Admin!123` |
 | 開發測試 | 本機模擬器：http://localhost:5050/?emulator=1 | 模擬器內建立的帳號 | — |
 

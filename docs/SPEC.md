@@ -10,7 +10,7 @@
 | 組員 | 呂允仁（4112056015）：iOS App 開發、Firebase 後端、規格書、簡報、發佈與打包<br>張哲維（4112056012）：安全性分析、效能分析（04 報告）<br>楊珽鈞（4112056007）：App UI/UX 設計與改進 |
 | 版本 | v1.0（2026-12-11） |
 | 原始碼 | GitHub `Eight826/Come_Talk` |
-| 試用 | Apple TestFlight（連結見 `07_README.md`） |
+| 試用 | Apple TestFlight：https://testflight.apple.com/join/hBfjDHwT（測試帳號見 `07_README.md`） |
 
 ---
 
