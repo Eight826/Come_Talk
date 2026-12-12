@@ -12,7 +12,7 @@ Come Talk 沒有自建 API 伺服器：App 直接以 Firebase SDK 存取 Firesto
 | `scripts/seed.mjs` | 匯入 `seed/seed.json` 三個全域目錄、建立示範帳號與 60 份示範報告 |
 | `scripts/set-admin.mjs` | 替指定 email 加上 `admin: true` custom claim |
 | `scripts/explain.mjs` | 對「依心情篩選」與統整次數查詢跑 Query Explain |
-| `admin/index.html` | 網頁管理後台（任務、裝飾、求助資源）；繳交壓縮檔中放在 `05_frontend_app/admin_web/` |
+| `admin/index.html` | 網頁管理後台（總覽統計、任務、裝飾、求助資源、操作紀錄）；部署到 Firebase Hosting：`npx firebase deploy --only hosting`；繳交壓縮檔中放在 `05_frontend_app/admin_web/` |
 
 ## 常用指令（在 `firebase/` 目錄）
 
@@ -29,7 +29,7 @@ npx firebase deploy --only firestore:rules,firestore:indexes
 DEMO_PASSWORD='<DEMO_PASSWORD>' npm run seed
 
 # 設定管理員
-npm run set-admin -- <ADMIN_EMAIL>
+ADMIN_PASSWORD='<ADMIN_PASSWORD>' npm run set-admin -- admin@cometalk.test
 
 # Query Explain（需連正式專案）
 npm run explain -- --email demo@cometalk.test --mood sad

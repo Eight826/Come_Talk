@@ -12,5 +12,6 @@ struct MoodLogRepository {
     func addCheckin(userId: String, mood: MascotMood) async throws {
         try await FirestorePaths.moodLogs(userId)
             .addDocument(data: MoodLog.firestoreData(mood: mood, source: .checkin, sessionId: nil))
+        UsageStatsRepository().record(.checkins, mood: mood)
     }
 }

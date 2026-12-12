@@ -16,7 +16,7 @@ iOS App（SwiftUI）
 ```
 
 - **沒有自己寫的伺服器或 REST endpoint**。App 用 Firebase SDK 直接讀寫 Firestore；SDK 底層走 gRPC，對應 [Firestore REST API](https://firebase.google.com/docs/firestore/reference/rest)。
-- **測試**：各端點的授權與注入測試（Postman 33 個請求、55 個斷言）與規則單元測試（29 項）結果見 `04_查詢優化與安全防禦驗證報告.pdf` 第 3 章。
+- **測試**：各端點的授權與注入測試（Postman 33 個請求、55 個斷言）與規則單元測試結果見 `04_查詢優化與安全防禦驗證報告.pdf` 第 3 章（報告實測時為 29 項；之後加入匿名統計與操作紀錄，現為 35 項）。
 - **「API 權限」= Firestore Security Rules**（[`firebase/firestore.rules`](../firebase/firestore.rules)），每一個讀寫都在 Google 伺服器端驗證，App 端無法繞過。
 - **App 內的分層**：View → ViewModel → Repository（`Cloud/Repositories/`）→ Firestore SDK。下表的「位置」欄就是實際呼叫的 Repository 方法。
 
@@ -122,7 +122,7 @@ iOS App（SwiftUI）
 |------|------|------|------|
 | App 讀取 | `get`（collection） | 登入者 | `DecorationRepository.loadCatalog` |
 | 後台列表 | `onSnapshot` | 登入者 | `admin/index.html` |
-| 後台新增／停用／調整等級 | `set`／`update` | 管理員 + 欄位驗證 | `admin/index.html` |
+| 後台新增／編輯／上下架／調整等級／刪除 | `WriteBatch`（`set`／`update`／`delete` + 一筆 `admin_logs`） | 管理員 + 欄位驗證 | `admin/index.html` |
 
 ### 2.9 任務定義 `task_definitions/{taskId}`
 
@@ -133,8 +133,8 @@ iOS App（SwiftUI）
 | App 即時列表 | `onSnapshot`（where isActive == true, orderBy order；複合索引） | 登入者 | `TaskRepository.observeActiveDefinitions` |
 | 累積進度前讀取 | `get`（where isActive == true） | 登入者 | `TaskRepository.record` |
 | 後台列表 | `onSnapshot`（orderBy order） | 登入者 | `admin/index.html` |
-| 後台新增／停用 | `set`／`update` | 管理員 + rewardXP ≤ 100 | `admin/index.html` |
-| 後台排序 | `WriteBatch.update`（交換兩筆 order） | 管理員 | `admin/index.html` |
+| 後台新增／編輯／上下架／刪除 | `WriteBatch`（`set`／`update`／`delete` + 一筆 `admin_logs`） | 管理員 + rewardXP ≤ 100 | `admin/index.html` |
+| 後台排序 | `WriteBatch.update`（交換兩筆 order + 一筆 `admin_logs`） | 管理員 | `admin/index.html` |
 
 ### 2.10 求助資源 `help_resources/{id}`
 
@@ -144,7 +144,25 @@ iOS App（SwiftUI）
 |------|------|------|------|
 | 聊天室 Sheet、危機協議 prompt | `get`（where isActive == true，client 端依 order 排序）；失敗退回內建清單 | **所有人** | `HelpResourceRepository.fetchActive` |
 | 後台列表 | `onSnapshot`（orderBy order） | 所有人 | `admin/index.html` |
-| 後台新增／停用／排序 | `set`／`update`／`WriteBatch` | 管理員 | `admin/index.html` |
+| 後台新增／編輯／上下架／排序／刪除 | `WriteBatch`（含一筆 `admin_logs`） | 管理員 | `admin/index.html` |
+
+### 2.10a 匿名使用統計 `daily_stats/{yyyy-MM-dd}`
+
+主要欄位（全部是整數計數器）：`summaries`、`checkins`、`newUsers`、`activeUsers`、`crisisAlerts`、`mood_normal`／`mood_happy`／`mood_sad`／`mood_angry`。文件 ID 為台北時間的日期。
+
+| 操作 | 動作 | 權限 | 位置 |
+|------|------|------|------|
+| 統整、打卡、新註冊、每日首次登入、偵測到危機字眼時累加 | `set(merge)` + `FieldValue.increment(1)`（背景送出，失敗不影響功能） | 登入者；每次只能把 1～3 個計數器各 +1，不可寫其他欄位 | `UsageStatsRepository.record` |
+| 後台總覽 | `onSnapshot`（where `__name__` ≥ 起始日，orderBy `__name__`） | **只有管理員** | `admin/index.html` |
+
+### 2.10b 後台操作紀錄 `admin_logs/{autoId}`
+
+主要欄位：`action`（create／update／delete／toggle／reorder）、`collection`、`docId`、`by`（必須等於登入者 email）、`at`（必須是伺服器時間）、`detail?`（≤ 300 字）
+
+| 操作 | 動作 | 權限 | 位置 |
+|------|------|------|------|
+| 每次修改目錄時一併寫入 | `WriteBatch.set`（與修改同一批次） | 管理員；**只能新增，不可修改或刪除** | `admin/index.html` |
+| 後台「操作紀錄」分頁 | `onSnapshot`（orderBy at desc, limit 50） | 只有管理員 | `admin/index.html` |
 
 ### 2.11 非 Firestore 的後端呼叫
 

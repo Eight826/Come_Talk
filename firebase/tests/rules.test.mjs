@@ -18,6 +18,9 @@ import {
   collection,
   serverTimestamp,
   Timestamp,
+  increment,
+  writeBatch,
+  deleteDoc,
 } from 'firebase/firestore';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -27,7 +30,7 @@ let testEnv;
 
 const alice = () => testEnv.authenticatedContext('alice').firestore();
 const bob = () => testEnv.authenticatedContext('bob').firestore();
-const admin = () => testEnv.authenticatedContext('admin', { admin: true }).firestore();
+const admin = () => testEnv.authenticatedContext('admin', { admin: true, email: 'admin@cometalk.test' }).firestore();
 const guest = () => testEnv.unauthenticatedContext().firestore();
 
 const validProfile = (overrides = {}) => ({
@@ -264,5 +267,60 @@ describe('任務進度與心情紀錄', () => {
     await assertSucceeds(addDoc(logs, { mood: 'sad', source: 'checkin', createdAt: serverTimestamp() }));
     await assertFails(addDoc(logs, { mood: 'bored', source: 'checkin', createdAt: serverTimestamp() }));
     await assertSucceeds(addDoc(logs, { mood: 'happy', source: 'summary', sessionId: 's1', createdAt: serverTimestamp() }));
+  });
+});
+
+describe('匿名使用統計（daily_stats）', () => {
+  const day = (db, id = '2026-12-12') => doc(db, 'daily_stats', id);
+
+  it('登入者可把計數器 +1（新建與累加）', async () => {
+    await assertSucceeds(setDoc(day(alice()), { summaries: increment(1), mood_happy: increment(1) }, { merge: true }));
+    await assertSucceeds(setDoc(day(bob()), { summaries: increment(1), mood_sad: increment(1) }, { merge: true }));
+  });
+
+  it('一次加超過 1、或寫入非計數欄位 → 拒絕', async () => {
+    await assertFails(setDoc(day(alice()), { summaries: increment(5) }, { merge: true }));
+    await assertFails(setDoc(day(alice()), { uid: 'alice' }, { merge: true }));
+    await assertFails(setDoc(day(alice(), 'today'), { summaries: increment(1) }, { merge: true }));
+  });
+
+  it('未登入不可寫；只有管理員讀得到；誰都不能刪', async () => {
+    await assertFails(setDoc(day(guest()), { summaries: increment(1) }, { merge: true }));
+    await assertSucceeds(setDoc(day(alice()), { checkins: increment(1) }, { merge: true }));
+    await assertFails(getDoc(day(alice())));
+    await assertSucceeds(getDoc(day(admin())));
+    await assertFails(deleteDoc(day(admin())));
+  });
+});
+
+describe('後台操作紀錄（admin_logs）', () => {
+  const log = (overrides = {}) => ({
+    action: 'update',
+    collection: 'task_definitions',
+    docId: 'daily_summary',
+    by: 'admin@cometalk.test',
+    at: serverTimestamp(),
+    ...overrides,
+  });
+
+  it('管理員可與修改同一個 batch 寫入紀錄', async () => {
+    const db = admin();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'task_definitions', 'daily_summary'), validTask());
+    batch.set(doc(collection(db, 'admin_logs')), log());
+    await assertSucceeds(batch.commit());
+  });
+
+  it('冒用別人的 email、一般使用者寫入 → 拒絕', async () => {
+    await assertFails(addDoc(collection(admin(), 'admin_logs'), log({ by: 'someone@else.test' })));
+    await assertFails(addDoc(collection(alice(), 'admin_logs'), log()));
+  });
+
+  it('紀錄不能修改或刪除，一般使用者讀不到', async () => {
+    const ref = doc(collection(admin(), 'admin_logs'));
+    await assertSucceeds(setDoc(ref, log()));
+    await assertFails(updateDoc(doc(admin(), 'admin_logs', ref.id), { detail: '竄改' }));
+    await assertFails(deleteDoc(doc(admin(), 'admin_logs', ref.id)));
+    await assertFails(getDoc(doc(alice(), 'admin_logs', ref.id)));
   });
 });

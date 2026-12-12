@@ -98,6 +98,8 @@ users/{uid}/mood_logs/{autoId}                 ← MoodLog：mood, source(summar
 decoration_catalog/{kindId}                    ← DecorationCatalogItem：name, unlockLevel, isActive
 task_definitions/{taskId}                      ← TaskDefinition：title, type, rewardXP(≤100), isActive, order（擴充 metric, goal）
 help_resources/{id}                            ← HelpResource：name, phone, hours, scope, order, isActive
+daily_stats/{yyyy-MM-dd}                       ← 匿名計數：summaries, checkins, newUsers, activeUsers, crisisAlerts, mood_*（只有管理員可讀）
+admin_logs/{autoId}                            ← 後台操作紀錄：action, collection, docId, by, at, detail（只能新增）
 ```
 
 - 路徑集中在 `Cloud/Repositories/FirestorePaths.swift`。

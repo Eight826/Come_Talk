@@ -84,6 +84,7 @@ struct ChatHistoryRepository {
             merge: true
         )
         try await batch.commit()
+        UsageStatsRepository().record(.summaries, mood: mood)
         return session.id
     }
 

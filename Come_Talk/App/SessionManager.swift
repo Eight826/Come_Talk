@@ -25,6 +25,9 @@ final class SessionManager {
         authListenerHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             Task { @MainActor in
                 self?.currentUser = user
+                if let user {
+                    UsageStatsRepository().recordDailyActiveIfNeeded(userId: user.uid)
+                }
             }
         }
     }

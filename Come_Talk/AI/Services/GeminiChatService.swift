@@ -123,6 +123,8 @@ final class GeminiChatService {
         guard !crisisProtocolActive else { return }
         guard CrisisDetector.indicatesCrisis(in: userText) else { return }
         crisisProtocolActive = true
+        // 匿名計數（不含對話內容），讓後台知道求助資源被需要的頻率
+        UsageStatsRepository().record(.crisisAlerts)
         rebuildChatPreservingHistory()
     }
 

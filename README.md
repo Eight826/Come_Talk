@@ -19,7 +19,7 @@
 | 歷史 | 過往統整報告（分頁載入、依心情篩選） |
 | 個人 | 個人資料、外觀模式、重新觀看教學、登出 |
 | 全部分頁 | 第一次進入時的教學導覽 |
-| 管理後台（網頁） | 管理任務、裝飾目錄、求助資源（需管理員權限） |
+| 管理後台（網頁） | 匿名使用統計總覽、內容檢查；任務、裝飾、求助資源的新增／編輯／上下架／刪除；操作紀錄與目錄 JSON 匯出（需管理員權限，閒置 30 分鐘自動登出） |
 
 ## 環境版本
 
@@ -115,10 +115,10 @@ cd firebase && npx firebase deploy --only firestore:rules,firestore:indexes
 cd firebase && DEMO_PASSWORD='<DEMO_PASSWORD>' npm run seed
 ```
 
-設定管理員（該帳號需重新登入才會生效）：
+建立管理員帳號並加上權限（帳號不存在會自動建立；該帳號需重新登入才會生效）：
 
 ```bash
-cd firebase && npm run set-admin -- <ADMIN_EMAIL>
+cd firebase && ADMIN_PASSWORD='<ADMIN_PASSWORD>' npm run set-admin -- admin@cometalk.test
 ```
 
 > 服務帳戶金鑰請存成 `firebase/serviceAccountKey.json` 或用 `GOOGLE_APPLICATION_CREDENTIALS` 指定；`serviceAccountKey*.json` 已在 `.gitignore`，**切勿 commit**。
@@ -131,7 +131,7 @@ cd firebase && npm run set-admin -- <ADMIN_EMAIL>
 cd firebase && npm run test:rules
 ```
 
-會自動啟動模擬器並執行 [`firebase/tests/rules.test.mjs`](firebase/tests/rules.test.mjs)（29 個案例），涵蓋：未登入讀使用者資料被拒、讀別人的報告被拒、一般使用者寫 `task_definitions` 被拒而管理員成功、`age = -1` 被拒、訊息長度與 sender、報告不可修改、xp 每次最多 +100 等。
+會自動啟動模擬器並執行 [`firebase/tests/rules.test.mjs`](firebase/tests/rules.test.mjs)（35 個案例），涵蓋：未登入讀使用者資料被拒、讀別人的報告被拒、一般使用者寫 `task_definitions` 被拒而管理員成功、`age = -1` 被拒、訊息長度與 sender、報告不可修改、xp 每次最多 +100、匿名統計每次只能 +1 且只有管理員可讀、後台操作紀錄不能竄改等。
 
 ### 查詢效能（Query Explain）
 
@@ -150,10 +150,10 @@ cd firebase && npm run explain -- --email demo@cometalk.test --mood sad
 | 角色 | 入口 | 帳號 | 密碼 |
 |------|------|------|------|
 | 一般使用者 | iOS App（TestFlight：<TESTFLIGHT_PUBLIC_LINK>） | `demo@cometalk.test` | `<DEMO_PASSWORD>` |
-| 管理員 | 網頁管理後台：`<ADMIN_WEB_URL>`（或本機 `cd firebase && npm run admin:serve` → http://localhost:5050） | `<ADMIN_EMAIL>` | `<ADMIN_PASSWORD>` |
+| 管理員 | 網頁管理後台：`<ADMIN_WEB_URL>`（或本機 `cd firebase && npm run admin:serve` → http://localhost:5050） | `admin@cometalk.test` | `<ADMIN_PASSWORD>` |
 | 開發測試 | 本機模擬器：http://localhost:5050/?emulator=1 | 模擬器內建立的帳號 | — |
 
-- 一般使用者帳號由 `npm run seed` 建立（含完整個人資料與 60 份示範報告）；管理員帳號用 `npm run set-admin -- <ADMIN_EMAIL>` 加上權限。
+- 一般使用者帳號由 `npm run seed` 建立（含完整個人資料與 60 份示範報告）；管理員帳號由 `npm run set-admin` 建立並加上 `admin` 權限。
 - 管理員**讀不到**任何使用者的個人資料與統整報告（Security Rules 限制），只能維護任務、裝飾與求助資源。
 
 > 管理後台的 Firebase Web 設定值在 [`firebase/admin/index.html`](firebase/admin/index.html) 裡，使用前請把 `<FIREBASE_WEB_API_KEY>`、`<FIREBASE_PROJECT_ID>`、`<FIREBASE_WEB_APP_ID>` 換成實際值。
@@ -161,10 +161,10 @@ cd firebase && npm run explain -- --email demo@cometalk.test --mood sad
 ## 繳交打包
 
 ```bash
-scripts/package.sh <組別>
+scripts/package.sh
 ```
 
-依老師規範產生 `dist/<組別>_ComeTalk_期末專案.zip`（01～08 目錄結構）。只打包已 commit 的檔案，並自動檢查壓縮檔內沒有金鑰、`node_modules`、log，且小於 50 MB。組員產出的 01、04、08 檔案放在 [`deliverables/`](deliverables/README.md)。
+依老師規範產生 `dist/ComeTalk_期末專案.zip`（01～08 目錄結構）。只打包已 commit 的檔案，並自動檢查壓縮檔內沒有金鑰、`node_modules`、log，且小於 50 MB。組員產出的 01、04、08 檔案放在 [`deliverables/`](deliverables/README.md)。
 
 ## 專案結構（摘要）
 
@@ -182,9 +182,9 @@ Come_Talk/                 ← repo 根目錄
 
 | 成員 | 學號 | 負責項目 | 分工比例 |
 |------|------|----------|----------|
-| 呂允仁（GitHub：William Lu／Eight Lu） | 4112056015 | iOS App 開發、Firebase 後端、規格書、簡報、README、發佈與打包 | `<比例>` |
-| 張哲維 | 4112056012 | 安全性分析、效能分析（04 查詢優化與安全防禦驗證報告） | `<比例>` |
-| 楊珽鈞（GitHub：Normad2005） | 4112056007 | App UI/UX 設計與改進（PR #1：像素小島、Aria 插圖與動畫） | `<比例>` |
+| 呂允仁（GitHub：William Lu／Eight Lu） | 4112056015 | iOS App 開發、Firebase 後端、規格書、簡報、README、發佈與打包 | 60% |
+| 張哲維 | 4112056012 | 安全性分析、效能分析（04 查詢優化與安全防禦驗證報告） | 20% |
+| 楊珽鈞（GitHub：Normad2005） | 4112056007 | App UI/UX 設計與改進（PR #1：像素小島、Aria 插圖與動畫） | 20% |
 
 ## Git 紀錄
 

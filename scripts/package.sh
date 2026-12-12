@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # 期末繳交打包：依老師 Mode B 規範產生
-#   <組別>_ComeTalk_期末專案.zip
+#   ComeTalk_期末專案.zip
 #   ├─ 01_系統與資料庫設計規格書.pdf        ← deliverables/
 #   ├─ 02_api_doc.md                        ← docs/api_doc.md
 #   ├─ 03_db_seed_and_rules/                ← firebase/seed/seed.json、firestore.rules、firestore.indexes.json
@@ -14,18 +14,12 @@
 # 只取已 commit 的檔案（git archive），所以 .gitignore 擋掉的金鑰、
 # node_modules/、log、xcuserdata 不會進壓縮檔；最後再掃一次並檢查 < 50 MB。
 #
-# 用法：scripts/package.sh <組別>      例：scripts/package.sh 第3組
+# 用法：scripts/package.sh
 
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-group="${1:-}"
-if [[ -z "$group" ]]; then
-  echo "用法：scripts/package.sh <組別>   例：scripts/package.sh 第3組" >&2
-  exit 1
-fi
-
-name="${group}_ComeTalk_期末專案"
+name="ComeTalk_期末專案"
 out="$PWD/dist/${name}.zip"
 mkdir -p dist
 

@@ -93,6 +93,7 @@ struct UserRepository {
                 authProvider: provider.rawValue
             )
             try await ref.setData(profile.firestoreData())
+            UsageStatsRepository().record(.newUsers)
         }
     }
 
@@ -128,6 +129,7 @@ struct UserRepository {
                 authProvider: AuthProvider.email.rawValue
             )
             try await ref.setData(profile.firestoreData())
+            UsageStatsRepository().record(.newUsers)
         }
     }
 }
