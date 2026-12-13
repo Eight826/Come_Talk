@@ -15,7 +15,7 @@
 打包（需要 Mac 或任何有 bash／zip 的環境）：
 
 ```bash
-scripts/package.sh 第3組
+scripts/package.sh
 ```
 
-產出：`dist/第3組_ComeTalk_期末專案.zip`。檔案缺少時腳本會列出來。
+產出：`dist/ComeTalk_期末專案.zip`。檔案缺少時腳本會列出來。
