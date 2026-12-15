@@ -64,6 +64,8 @@ App 透過 Apple TestFlight 發佈，不需要自己編譯：
 2. 開啟邀請連結：https://testflight.apple.com/join/hBfjDHwT
 3. 安裝 Come Talk 後，用一般使用者測試帳號登入：`demo@cometalk.test` / `Demo!123`（管理員帳號見下方「測試入口與帳號」）
 
+> 最新版本為 **1.4（build 4）**，新增 Google／Apple 快速登入，2026-12-15 送交 TestFlight 審核中。審核通過前，連結安裝到的是前一版，請用上面的 Email 測試帳號登入。
+
 下方「快速開始」是給開發者自行編譯用的。
 
 ## 快速開始
@@ -188,7 +190,7 @@ Come_Talk/                 ← repo 根目錄
 
 ## Git 紀錄
 
-截至 2026-12-11 的 commit 紀錄（`git log --graph`）。楊珽鈞的 UI 改版以 Pull Request #1 合併。
+截至 2026-12-15 的完整 commit 紀錄（`git log --graph`，從 initial commit 到最終版）。楊珽鈞的 UI 改版以 Pull Request #1 合併。
 
 ![Git commit 紀錄](docs/images/git_log.png)
 
