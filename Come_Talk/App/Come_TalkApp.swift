@@ -5,6 +5,7 @@
 //  Created by William Peter Lu on 2026/5/21.
 //
 
+import GoogleSignIn
 import SwiftUI
 
 @main
@@ -31,6 +32,10 @@ struct Come_TalkApp: App {
                 .environment(islandGrowth)
                 .environment(decorationStore)
                 .preferredColorScheme(appearanceManager.preferredColorScheme)
+                // Google 登入完成後從瀏覽器回到 App 的網址交給 SDK 處理
+                .onOpenURL { url in
+                    GIDSignIn.sharedInstance.handle(url)
+                }
         }
     }
 }

@@ -77,7 +77,7 @@ App 透過 Apple TestFlight 發佈，不需要自己編譯：
    （同目錄有 [`GoogleService-Info.plist.example`](Come_Talk/Cloud/Config/GoogleService-Info.plist.example) 可參考欄位）
 3. Xcode 專案使用資料夾同步（file system synchronized group），放進去就會自動加入 target
 
-Google 登入的 URL Scheme（`REVERSED_CLIENT_ID`）設定在 `Come_Talk/Cloud/Config/OAuth-Info.plist`，需與 plist 一致。
+Google 登入需要的 URL Scheme（`REVERSED_CLIENT_ID`）不用手動設定：建置時 Xcode 的「Register Google URL Scheme」腳本會從 `GoogleService-Info.plist` 讀出來寫進 App 的 Info.plist。沒放這個檔案時 App 仍可建置，只是 Google 登入會顯示「尚未設定完成」。
 
 ### 2. 建置 App
 

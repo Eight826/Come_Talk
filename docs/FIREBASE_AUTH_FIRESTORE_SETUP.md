@@ -10,13 +10,14 @@
    - 建立資料庫（建議 Production mode，並部署本 repo 的 rules）
 3. 確認 iOS App Bundle ID：`com.william.Come-Talk`
 4. 重新下載 [`GoogleService-Info.plist`](../Come_Talk/Cloud/Config/GoogleService-Info.plist)，確認包含 `CLIENT_ID` 與 `REVERSED_CLIENT_ID`
-5. 將 `REVERSED_CLIENT_ID` 同步更新至 [`OAuth-Info.plist`](../Come_Talk/Cloud/Config/OAuth-Info.plist) 的 URL Scheme
+5. 不用手動設定 URL Scheme：建置時「Register Google URL Scheme」腳本會把 `REVERSED_CLIENT_ID` 寫進產出的 Info.plist（值不進 Git）
 
 ## Xcode 設定
 
 1. Target → Signing & Capabilities → 確認已啟用 **Sign in with Apple**（[`Come_Talk.entitlements`](../Come_Talk/Come_Talk.entitlements)）
 2. SPM 依賴：`GoogleSignIn-iOS`、`SDWebImageSwiftUI`（見 `project.pbxproj`）
-3. `OAuth-Info.plist` URL Types 必須與 `REVERSED_CLIENT_ID` 一致，Google 登入 callback 才會成功
+3. Build Phases 最後一步是「Register Google URL Scheme」，負責註冊 Google 登入 callback 的 URL Scheme；它會改寫產出的 Info.plist，所以這個 target 關閉了 User Script Sandboxing
+4. App 啟動時 `FirebaseBootstrap` 會用 `CLIENT_ID` 設定 Google 登入；URL Scheme 沒註冊時不會啟用，按 Google 按鈕只會顯示提示、不會閃退
 
 ## 部署 Security Rules 與索引
 

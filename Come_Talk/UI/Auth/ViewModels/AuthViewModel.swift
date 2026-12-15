@@ -162,6 +162,13 @@ final class AuthViewModel {
                nsError.code == ASAuthorizationError.canceled.rawValue {
                 return
             }
+            if nsError.domain == ASAuthorizationError.errorDomain {
+                // 1000（unknown）最常見的原因是裝置沒登入 Apple 帳號；其餘系統錯誤也不直接秀英文錯誤碼
+                errorMessage = nsError.code == ASAuthorizationError.unknown.rawValue
+                    ? "Apple 登入未完成，請確認這台裝置已在「設定」登入 Apple 帳號。"
+                    : "Apple 登入失敗，請再試一次。"
+                return
+            }
             errorMessage = (error as? LocalizedError)?.errorDescription
                 ?? error.localizedDescription
         }

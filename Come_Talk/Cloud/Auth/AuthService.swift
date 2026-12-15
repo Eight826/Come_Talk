@@ -25,6 +25,7 @@ enum AuthServiceError: LocalizedError {
     case missingGoogleToken
     case missingAppleToken
     case missingAppleNonce
+    case googleNotConfigured
 
     var errorDescription: String? {
         switch self {
@@ -43,6 +44,7 @@ enum AuthServiceError: LocalizedError {
         case .missingGoogleToken: "Google 登入失敗，請再試一次。"
         case .missingAppleToken: "Apple 登入失敗，請再試一次。"
         case .missingAppleNonce: "Apple 登入驗證失敗，請再試一次。"
+        case .googleNotConfigured: "Google 登入尚未設定完成，請改用其他方式登入。"
         }
     }
 }
@@ -77,6 +79,7 @@ struct AuthService {
     @MainActor
     func signInWithGoogle(presenting: UIViewController?) async throws -> User {
         guard FirebaseBootstrap.isConfigured else { throw AuthServiceError.notConfigured }
+        guard FirebaseBootstrap.isGoogleSignInReady else { throw AuthServiceError.googleNotConfigured }
         guard let presenting else { throw AuthServiceError.missingPresenter }
 
         do {

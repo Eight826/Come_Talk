@@ -14,16 +14,17 @@
 # 只取已 commit 的檔案（git archive），所以 .gitignore 擋掉的金鑰、
 # node_modules/、log、xcuserdata 不會進壓縮檔；最後再掃一次並檢查 < 50 MB。
 #
-# 用法：scripts/package.sh
+# 用法：scripts/package.sh [tree-ish]   （預設 HEAD；可傳 tree 打包尚未 commit 的內容）
 
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+ref="${1:-HEAD}"
 
 name="ComeTalk_期末專案"
 out="$PWD/dist/${name}.zip"
 mkdir -p dist
 
-if [[ -n "$(git status --porcelain)" ]]; then
+if [[ "$ref" == HEAD && -n "$(git status --porcelain)" ]]; then
   echo "⚠️  有未 commit 的變更，這些變更「不會」被打包："
   git status --short
   echo
@@ -34,7 +35,7 @@ trap 'rm -rf "$work"' EXIT
 src="$work/src"
 dst="$work/$name"
 mkdir -p "$src" "$dst"
-git archive HEAD | tar -x -C "$src"
+git archive "$ref" | tar -x -C "$src"
 
 missing=()
 
@@ -66,6 +67,9 @@ cp -R "$src/firebase" "$dst/06_backend_server"
 rm -rf "$dst/06_backend_server/admin"
 
 cp "$src/README.md" "$dst/07_README.md"
+# README 用相對路徑引用 docs/images/（Git 紀錄截圖、App 截圖），一起放進去才顯示得出來
+mkdir -p "$dst/docs/images"
+cp -R "$src/docs/images/." "$dst/docs/images/"
 
 take "08_期末成果發表簡報.pptx" required
 take "08_期末成果發表簡報.pdf" optional

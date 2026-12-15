@@ -86,6 +86,7 @@
 				D33559BC2FBF4947003A8B0B /* Sources */,
 				D33559BD2FBF4947003A8B0B /* Frameworks */,
 				D33559BE2FBF4947003A8B0B /* Resources */,
+				D3355A302FC0A000003A8B0B /* Register Google URL Scheme */,
 			);
 			buildRules = (
 			);
@@ -166,6 +167,30 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		D3355A302FC0A000003A8B0B /* Register Google URL Scheme */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Come_Talk/Cloud/Config/GoogleService-Info.plist",
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Register Google URL Scheme";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Google 登入需要把 GoogleService-Info.plist 的 REVERSED_CLIENT_ID 註冊成 URL scheme。\n# 在建置時寫進產出的 Info.plist，值本身不進 Git。沒有設定檔時只警告、不中斷建置。\nSRC=\"${SRCROOT}/Come_Talk/Cloud/Config/GoogleService-Info.plist\"\nINFO=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ ! -f \"$SRC\" ]; then\n  echo \"warning: 找不到 GoogleService-Info.plist，Google 登入不會啟用\"\n  exit 0\nfi\nREV=$(/usr/libexec/PlistBuddy -c \"Print :REVERSED_CLIENT_ID\" \"$SRC\" 2>/dev/null) || REV=\"\"\nif [ -z \"$REV\" ]; then\n  echo \"warning: GoogleService-Info.plist 沒有 REVERSED_CLIENT_ID，請在 Firebase 啟用 Google 登入後重新下載\"\n  exit 0\nfi\n/usr/libexec/PlistBuddy -c \"Delete :CFBundleURLTypes\" \"$INFO\" >/dev/null 2>&1 || true\n/usr/libexec/PlistBuddy \\\n  -c \"Add :CFBundleURLTypes array\" \\\n  -c \"Add :CFBundleURLTypes:0 dict\" \\\n  -c \"Add :CFBundleURLTypes:0:CFBundleURLName string GoogleSignIn\" \\\n  -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes array\" \\\n  -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REV\" \\\n  \"$INFO\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
 		D33559C92FBF4949003A8B0B /* Debug */ = {
@@ -292,6 +317,7 @@
 		D33559CC2FBF4949003A8B0B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Come_Talk/Come_Talk.entitlements;
@@ -328,6 +354,7 @@
 		D33559CD2FBF4949003A8B0B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Come_Talk/Come_Talk.entitlements;
